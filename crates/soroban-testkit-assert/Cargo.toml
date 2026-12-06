@@ -14,7 +14,7 @@ rust-version.workspace = true
 
 [dependencies]
 soroban-sdk = { workspace = true }
-soroban-testkit-core = { path = "../soroban-testkit-core", version = "0.4.1" }
+soroban-testkit-core = { path = "../soroban-testkit-core", version = "0.5.0" }
 regex = { version = "1.11", default-features = false, features = ["std", "unicode-perl"] }
 
 [dev-dependencies]

@@ -4,6 +4,7 @@ description = "Procedural macros backing soroban-testkit-fixtures' declarative m
 keywords = ["soroban", "stellar", "testing", "fixtures", "mocks"]
 categories = ["development-tools::testing"]
 homepage = "https://stellar-crucible.github.io/soroban-testkit/"
+readme = "README.md"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

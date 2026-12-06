@@ -943,7 +943,7 @@ dependencies = [
 
 [[package]]
 name = "governance"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -966,7 +966,7 @@ dependencies = [
 
 [[package]]
 name = "guardian-treasury"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -1258,7 +1258,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "multisig-vault"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -1988,7 +1988,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-assert"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "regex",
  "soroban-env-host",
@@ -1998,7 +1998,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-core"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2008,7 +2008,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-amm"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2020,7 +2020,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-auction"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2032,7 +2032,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-bounty-escrow"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2044,7 +2044,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-cdp"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2056,7 +2056,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-concentrated-amm"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2068,7 +2068,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-counter"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "soroban-sdk",
  "soroban-testkit-assert",
@@ -2078,7 +2078,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-crowdfunding"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2090,7 +2090,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-domain-service"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2102,7 +2102,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-dynamic-amm"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2114,7 +2114,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-escrow"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2126,7 +2126,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-flash-loan"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2138,7 +2138,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-flash-mint"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2150,7 +2150,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-lending"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2162,7 +2162,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-liquid-staking"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2174,7 +2174,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-nft"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2186,7 +2186,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-orderbook"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2198,7 +2198,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-portfolio-vault"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2210,7 +2210,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-staking"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2222,7 +2222,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-subscription"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2234,7 +2234,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-token"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2246,7 +2246,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-vamm"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2258,7 +2258,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-vesting-escrow"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2270,7 +2270,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-fixtures"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "ed25519-dalek",
  "rand_core 0.6.4",
@@ -2282,7 +2282,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-fixtures-macros"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2291,7 +2291,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-generators"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "arbitrary",
  "ed25519-dalek",
@@ -2306,7 +2306,7 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-mock"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "proc-macro2",
  "quote",
