@@ -1,4 +1,5 @@
 pub mod event_fuzz;
+pub mod event_stream;
 pub mod types;
 
 #[cfg(feature = "arbitrary")]
@@ -9,17 +10,23 @@ pub mod authorization;
 #[cfg(feature = "proptest")]
 pub mod contract_struct;
 #[cfg(feature = "proptest")]
+pub mod auth_tree_gen;
+#[cfg(feature = "proptest")]
 pub mod cost_model;
 #[cfg(feature = "proptest")]
 pub mod crypto;
 #[cfg(feature = "proptest")]
 pub mod differential;
 #[cfg(feature = "proptest")]
+pub mod prediction_market;
+#[cfg(feature = "proptest")]
 pub mod errors;
 #[cfg(feature = "proptest")]
 pub mod executables;
 #[cfg(feature = "proptest")]
 pub mod financial;
+#[cfg(feature = "proptest")]
+pub mod liquid_staking;
 #[cfg(feature = "proptest")]
 pub mod multisig;
 #[cfg(feature = "proptest")]
@@ -43,6 +50,12 @@ pub mod xdr;
 
 #[cfg(feature = "proptest")]
 pub use authorization::{address_with_nonce, authorization_credential, sequential_nonces};
+
+#[cfg(feature = "proptest")]
+pub use event_stream::{synthetic_event_spec, correlated_event_stream, interleaved_multi_contract_events};
+
+#[cfg(feature = "proptest")]
+pub use auth_tree_gen::{valid_auth_tree, spoofed_sub_invocation_tree, mismatched_nonce_auth_entry, correlated_auth_tree};
 #[cfg(feature = "proptest")]
 pub use cost_model::{
     contract_cost_model, contract_cost_model_with_config, contract_cost_model_with_multipliers,
@@ -69,6 +82,14 @@ pub use executables::{contract_executable, contract_executable_wasm_hash, deploy
 pub use financial::{
     basis_points, exchange_rate_ratio, extreme_stroop_amount, priced_stroop_amount, split_fee,
     stroop_amount, stroop_boundaries, MAX_BASIS_POINTS, MAX_TOKEN_SUPPLY, STROOPS_PER_UNIT,
+};
+#[cfg(feature = "proptest")]
+pub use prediction_market::{
+    lmsr_liquidity_params, market_trade_sequence, outcome_resolution, market_test_scenario,
+};
+#[cfg(feature = "proptest")]
+pub use liquid_staking::{
+    exchange_rate_shock, lst_action_sequence, lst_test_scenario,
 };
 #[cfg(feature = "proptest")]
 pub use multisig::{multisig_policy, MultisigPolicy, Signer};
