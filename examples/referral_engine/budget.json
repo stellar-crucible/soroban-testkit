@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "cases": {
+    "referral_engine": {
+      "cpu_insns": 81332,
+      "mem_bytes": 12605
+    }
+  }
+}

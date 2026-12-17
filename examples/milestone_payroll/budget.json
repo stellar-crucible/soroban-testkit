@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "cases": {
+    "milestone_payroll": {
+      "cpu_insns": 39404,
+      "mem_bytes": 10252
+    }
+  }
+}
