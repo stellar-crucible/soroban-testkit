@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "cases": {
+    "approve_borrower": {
+      "cpu_insns": 75089,
+      "mem_bytes": 14447
+    },
+    "draw": {
+      "cpu_insns": 310085,
+      "mem_bytes": 50968
+    },
+    "repay": {
+      "cpu_insns": 258232,
+      "mem_bytes": 42722
+    }
+  }
+}

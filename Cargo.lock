@@ -2221,6 +2221,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "soroban-testkit-example-liquidity-bootstrapping"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-netting-clearinghouse"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
 name = "soroban-testkit-example-nft"
 version = "0.5.0"
 dependencies = [
@@ -2257,6 +2281,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "soroban-testkit-example-revolving-credit"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
 name = "soroban-testkit-example-staking"
 version = "0.5.0"
 dependencies = [
@@ -2282,6 +2318,18 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-token"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-validator-delegation"
 version = "0.5.0"
 dependencies = [
  "proptest",
