@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "cases": {
+    "report_reward": {
+      "cpu_insns": 256414,
+      "mem_bytes": 42845
+    },
+    "request_unbond": {
+      "cpu_insns": 140275,
+      "mem_bytes": 27627
+    },
+    "stake": {
+      "cpu_insns": 271646,
+      "mem_bytes": 45885
+    }
+  }
+}

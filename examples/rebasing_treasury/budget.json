@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "cases": {
+    "rebasing_treasury": {
+      "cpu_insns": 50656,
+      "mem_bytes": 11822
+    }
+  }
+}
