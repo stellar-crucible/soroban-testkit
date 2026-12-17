@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "cases": {
+    "close": {
+      "cpu_insns": 419649,
+      "mem_bytes": 69285
+    },
+    "swap_project_for_quote": {
+      "cpu_insns": 423968,
+      "mem_bytes": 73602
+    },
+    "swap_quote_for_project": {
+      "cpu_insns": 420816,
+      "mem_bytes": 73602
+    }
+  }
+}

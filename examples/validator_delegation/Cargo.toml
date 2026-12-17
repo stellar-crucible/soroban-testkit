@@ -1,0 +1,27 @@
+[package]
+name = "soroban-testkit-example-validator-delegation"
+version.workspace = true
+description = "Delegated proof-of-stake pool example exercising soroban-testkit."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["lib"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+soroban-testkit-core = { path = "../../crates/soroban-testkit-core" }
+soroban-testkit-assert = { path = "../../crates/soroban-testkit-assert" }
+soroban-testkit-fixtures = { path = "../../crates/soroban-testkit-fixtures" }
+soroban-testkit-generators = { path = "../../crates/soroban-testkit-generators" }
+proptest = { workspace = true }
+
+[features]
+default = []
+testutils = ["soroban-sdk/testutils"]
