@@ -2149,6 +2149,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "soroban-testkit-example-htlc-swap"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
 name = "soroban-testkit-example-lending"
 version = "0.5.0"
 dependencies = [
@@ -2197,7 +2209,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "soroban-testkit-example-otc-rfq"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
 name = "soroban-testkit-example-portfolio-vault"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-quadratic-funding"
 version = "0.5.0"
 dependencies = [
  "proptest",
@@ -2234,6 +2270,18 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-token"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-tokenized-vault"
 version = "0.5.0"
 dependencies = [
  "proptest",

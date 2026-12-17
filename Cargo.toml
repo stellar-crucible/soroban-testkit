@@ -31,6 +31,10 @@ members = [
     "examples/concentrated_amm",
     "examples/portfolio_vault",
     "examples/governance",
+    "examples/quadratic_funding",
+    "examples/htlc_swap",
+    "examples/tokenized_vault",
+    "examples/otc_rfq",
     "crates/soroban-testkit-mock",
 ]
 # The cargo-fuzz project needs nightly and libFuzzer; it has its own workspace.
