@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "cases": {
+    "rate_limited_treasury": {
+      "cpu_insns": 56677,
+      "mem_bytes": 12696
+    }
+  }
+}
