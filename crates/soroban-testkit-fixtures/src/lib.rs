@@ -1,6 +1,8 @@
 extern crate self as soroban_testkit_fixtures;
 
+pub mod ab_harness;
 pub mod archival;
+pub mod auth_matrix;
 pub mod branching;
 pub mod builder;
 pub mod checkpoint;
@@ -11,6 +13,7 @@ pub mod deterministic_deployer;
 pub mod event_indexer;
 pub mod eviction;
 pub mod failure_injector;
+pub mod fault_proxy;
 pub mod gas_exhaustion;
 pub mod migration;
 pub mod mock;
@@ -23,7 +26,16 @@ pub mod topology;
 #[cfg(test)]
 mod ttl_tests;
 pub mod upgrade;
+pub mod weird_tokens;
 
+pub use ab_harness::{
+    AbBudget, AbComparisonHarness, AbComparisonReport, AbStepOutcome, EquivalenceMode, Side,
+    StepObservation,
+};
+pub use auth_matrix::{
+    AuthMatrixError, AuthMatrixReport, AuthMatrixRunner, MatrixCell, MatrixEntry, Role,
+    RoleGatedContract, RoleGatedContractClient,
+};
 pub use branching::BranchingContext;
 pub use builder::TestContextBuilder;
 pub use checkpoint::ContextCheckpoint;
@@ -60,6 +72,16 @@ pub use upgrade::{
 };
 
 pub use failure_injector::{failure_point, FailureInjector, InjectedFailure};
+pub use fault_proxy::{
+    CallRecord, InterceptingProxy, InterceptingProxyClient, InterceptingProxyFixture, ProxyError,
+    ProxyTarget, ProxyTargetClient,
+};
+pub use weird_tokens::{
+    run_weird_token_compatibility_matrix, CappedApprovalToken, CappedApprovalTokenClient,
+    CompatibilityReport, CompatibilityRow, FeeOnTransferToken, FeeOnTransferTokenClient,
+    RebasingToken, RebasingTokenClient, RevertOnZeroToken, RevertOnZeroTokenClient,
+    WeirdTokenError, WeirdTokenSuite,
+};
 
 use soroban_env_host::HostError;
 use soroban_sdk::testutils::{Address as _, Ledger as _};

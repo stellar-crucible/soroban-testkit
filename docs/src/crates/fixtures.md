@@ -1345,3 +1345,19 @@ Arguments arrive encoded as `Val`s in declaration order; `mock::arg::<T>(env, ar
 **Why the interface is declared.** A Soroban host resolves an invocation to an exported function symbol before any contract code runs, and no entry point receives the function name as a value. The SDK therefore cannot expose a contract whose exported functions are decided at runtime. `#[mock_contract]` generates a real contract at compile time and dispatches *inside* it, which keeps the address usable by typed clients, including from the contract under test.
 
 Mocks live in a thread-local registry keyed by contract address, which suits `#[test]` functions; they are not shared between threads.
+
+## Auth-policy test matrix (`AuthMatrixRunner`)
+
+`AuthMatrixRunner` registers roles (`Admin`, `Guardian`, `User`, `Attacker`) and actions with their exact authorized role sets, runs every action x role pair, and renders a Markdown RBAC matrix with `✅ Allowed`, `🛑 Blocked` and `❌ LEAK` cells.
+
+## Intercepting proxy and fault injection (`InterceptingProxyFixture`)
+
+`InterceptingProxyFixture` forwards calls to a downstream contract while recording method names and argument counts. `fail_on_nth_call(n, code)`, `override_return_once(value)`, and `reset()` configure deterministic faults and verify atomic rollback when a downstream call traps.
+
+## Twin-context A/B comparison (`AbComparisonHarness`)
+
+`AbComparisonHarness` seeds two `TestContext` environments identically, runs the same steps on Contract A and Contract B, compares return values, events, state and budget deltas, and renders a side-by-side equivalence and CPU/memory savings report. `EquivalenceMode::Strict` checks behavior; `BudgetOnly` compares observed state.
+
+## Weird token fixtures (`WeirdTokenSuite`)
+
+`WeirdTokenSuite` registers `FeeOnTransferToken`, `RebasingToken`, `RevertOnZeroToken` and `CappedApprovalToken` with initial balances. `run_weird_token_compatibility_matrix` exercises fee deduction, rebasing, zero-amount reverts and approval caps.
