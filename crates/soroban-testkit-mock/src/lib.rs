@@ -251,15 +251,27 @@ fn expand(input: &ItemTrait) -> syn::Result<TokenStream2> {
             pub struct #entry {
                 matcher: ::core::option::Option<std::rc::Rc<dyn Fn(#( &#types ),*) -> bool>>,
                 returning: ::core::option::Option<std::rc::Rc<dyn Fn(#( &#types ),*) -> #output>>,
-                times: ::core::option::Option<usize>,
+                queue: std::collections::VecDeque<std::boxed::Box<dyn FnOnce(#( &#types ),*) -> #output>>,
+                queued_any: bool,
+                panic: ::core::option::Option<std::string::String>,
+                min: ::core::option::Option<usize>,
+                max: ::core::option::Option<usize>,
                 hits: usize,
+                calls: std::vec::Vec<( #( #types, )* )>,
             }
 
             #[doc = #doc]
             ///
             /// Expectations are tried in the order they were created; the
-            /// first whose argument matcher accepts a call and whose `times`
-            /// limit is not yet reached handles it.
+            /// first whose argument matcher accepts a call and whose upper
+            /// call limit (`times`, `once`, `never`, `at_most`) is not yet
+            /// reached handles it. When every matching expectation is
+            /// saturated, the last one created handles the call anyway, so
+            /// `verify()` can report the excess.
+            ///
+            /// A handled call is answered, in order of precedence, by the
+            /// next unused `returning_once` value, then by `panicking_with`,
+            /// then by `returning`.
             pub struct #expectation<'a> {
                 mock: &'a #mock,
                 index: usize,
@@ -277,6 +289,14 @@ fn expand(input: &ItemTrait) -> syn::Result<TokenStream2> {
                     self
                 }
 
+                fn read<T>(&self, f: impl FnOnce(&#entry) -> T) -> T {
+                    REGISTRY.with(|registry| {
+                        let registry = registry.borrow();
+                        let state = registry.get(&self.mock.id).expect("the mock is alive");
+                        f(&state.#field[self.index])
+                    })
+                }
+
                 /// Compute the return value from the call's arguments.
                 pub fn returning<F>(self, f: F) -> Self
                 where
@@ -288,6 +308,60 @@ fn expand(input: &ItemTrait) -> syn::Result<TokenStream2> {
                 /// Return a clone of `value` on every matching call.
                 pub fn returns(self, value: #output) -> Self {
                     self.returning(move |#( #ignored: &#types ),*| value.clone())
+                }
+
+                /// Answer the next matching call with `f`, once.
+                ///
+                /// Chain it to build a sequence: each call consumes the oldest
+                /// unused value. Once the queue is empty, calls fall through
+                /// to `panicking_with`, then to `returning`; with neither, a
+                /// function that returns a value fails the call.
+                pub fn returning_once<F>(self, f: F) -> Self
+                where
+                    F: FnOnce(#( &#types ),*) -> #output + 'static,
+                {
+                    self.update(move |entry| {
+                        entry.queue.push_back(std::boxed::Box::new(f));
+                        entry.queued_any = true;
+                    })
+                }
+
+                /// Return `value` from the next matching call, once.
+                pub fn returns_once(self, value: #output) -> Self {
+                    self.returning_once(move |#( #ignored: &#types ),*| value)
+                }
+
+                /// Panic with `message` on every matching call that no
+                /// `returning_once` value answers, so the contract under test
+                /// sees the dependency trap.
+                ///
+                /// The call is still recorded and counted before the panic.
+                pub fn panicking_with(self, message: impl ::core::convert::Into<std::string::String>) -> Self {
+                    let message = message.into();
+                    self.update(move |entry| entry.panic = Some(message))
+                }
+
+                /// Expect at least `n` matching calls; checked by `verify()`.
+                pub fn at_least(self, n: usize) -> Self {
+                    self.update(move |entry| entry.min = Some(n))
+                }
+
+                /// Expect at most `n` matching calls; checked by `verify()`.
+                ///
+                /// Once `n` calls have been handled, later calls go to the
+                /// next matching expectation, if there is one.
+                pub fn at_most(self, n: usize) -> Self {
+                    self.update(move |entry| entry.max = Some(n))
+                }
+
+                /// How many calls this expectation has handled so far.
+                pub fn call_count(&self) -> usize {
+                    self.read(|entry| entry.hits)
+                }
+
+                /// Arguments of every call this expectation handled, oldest first.
+                pub fn calls(&self) -> std::vec::Vec<( #( #types, )* )> {
+                    self.read(|entry| entry.calls.clone())
                 }
 
                 /// Only handle calls whose arguments equal these.
@@ -305,7 +379,10 @@ fn expand(input: &ItemTrait) -> syn::Result<TokenStream2> {
 
                 /// Expect exactly `n` matching calls; checked by `verify()`.
                 pub fn times(self, n: usize) -> Self {
-                    self.update(move |entry| entry.times = Some(n))
+                    self.update(move |entry| {
+                        entry.min = Some(n);
+                        entry.max = Some(n);
+                    })
                 }
 
                 /// Expect exactly one matching call.
@@ -337,15 +414,34 @@ fn expand(input: &ItemTrait) -> syn::Result<TokenStream2> {
     let verify_checks = methods.iter().map(|method| {
         let field = &method.expectation_field;
         let name = method.name.to_string();
+        let variant = &method.variant;
+        let names = &method.arg_names;
+        let types = &method.arg_types;
         quote! {
             for (index, entry) in state.#field.iter().enumerate() {
-                if let Some(expected) = entry.times {
-                    if entry.hits != expected {
-                        failures.push(std::format!(
-                            "{}::{} expectation #{}: expected {} call(s), got {}",
-                            #trait_name_str, #name, index, expected, entry.hits
-                        ));
-                    }
+                let too_few = entry.min.is_some_and(|min| entry.hits < min);
+                let too_many = entry.max.is_some_and(|max| entry.hits > max);
+                if too_few || too_many {
+                    let expected = match (entry.min, entry.max) {
+                        (Some(min), Some(max)) if min == max => std::format!("expected {} call(s)", min),
+                        (Some(min), Some(max)) => std::format!("expected between {} and {} call(s)", min, max),
+                        (Some(min), None) => std::format!("expected at least {} call(s)", min),
+                        (None, Some(max)) => std::format!("expected at most {} call(s)", max),
+                        (None, None) => std::string::String::new(),
+                    };
+                    let history: std::vec::Vec<( #( #types, )* )> = state
+                        .calls
+                        .iter()
+                        .filter_map(|call| match call {
+                            #call_enum::#variant { #( #names, )* } => Some(( #( #names.clone(), )* )),
+                            #[allow(unreachable_patterns)]
+                            _ => None,
+                        })
+                        .collect();
+                    failures.push(std::format!(
+                        "{}::{} expectation #{}: {}, got {}; recorded {} calls: {:?}",
+                        #trait_name_str, #name, index, expected, entry.hits, #name, history
+                    ));
                 }
             }
         }
@@ -387,8 +483,13 @@ fn expand(input: &ItemTrait) -> syn::Result<TokenStream2> {
                     state.#field.push(#entry {
                         matcher: None,
                         returning: None,
-                        times: None,
+                        queue: std::collections::VecDeque::new(),
+                        queued_any: false,
+                        panic: None,
+                        min: None,
+                        max: None,
                         hits: 0,
+                        calls: std::vec::Vec::new(),
                     });
                     state.#field.len() - 1
                 });
@@ -412,22 +513,31 @@ fn expand(input: &ItemTrait) -> syn::Result<TokenStream2> {
         let output = method.output.as_ref().map(|ty| quote!(-> #ty));
         let finish = if method.output.is_some() {
             quote! {
-                match behaviour {
-                    Some(Some(f)) => f(#( &#names ),*),
-                    Some(None) => panic!(
+                match action {
+                    MockAction::Once(f) => f(#( &#names ),*),
+                    MockAction::Always(f) => f(#( &#names ),*),
+                    MockAction::Panic(message) => panic!("{}", message),
+                    MockAction::Exhausted => panic!(
+                        "mock {}::{} has no return value left: every returning_once value was used; add .returning() or .returns() for later calls",
+                        #trait_name_str, #name_str
+                    ),
+                    MockAction::NoValue => panic!(
                         "mock {}::{} matched an expectation with no return value; call .returning() or .returns()",
                         #trait_name_str, #name_str
                     ),
-                    None => panic!(
-                        "unexpected call to mock {}::{}: no expectation matches; add one with expect_{}()",
-                        #trait_name_str, #name_str, #name_str
+                    MockAction::Unmatched => panic!(
+                        "unexpected call to mock {}::{} with arguments {:?}: no expectation matches; add one with expect_{}()",
+                        #trait_name_str, #name_str, ( #( &#names, )* ), #name_str
                     ),
                 }
             }
         } else {
             quote! {
-                if let Some(Some(f)) = behaviour {
-                    f(#( &#names ),*)
+                match action {
+                    MockAction::Once(f) => f(#( &#names ),*),
+                    MockAction::Always(f) => f(#( &#names ),*),
+                    MockAction::Panic(message) => panic!("{}", message),
+                    MockAction::Exhausted | MockAction::NoValue | MockAction::Unmatched => {}
                 }
             }
         };
@@ -439,7 +549,7 @@ fn expand(input: &ItemTrait) -> syn::Result<TokenStream2> {
                     .instance()
                     .get(&MOCK_ID_KEY)
                     .expect("mock contract was registered by its handle");
-                let behaviour = REGISTRY.with(|registry| {
+                let action = REGISTRY.with(|registry| {
                     let mut registry = registry.borrow_mut();
                     let state = registry
                         .get_mut(&id)
@@ -451,12 +561,27 @@ fn expand(input: &ItemTrait) -> syn::Result<TokenStream2> {
                     };
                     let chosen = entries
                         .iter()
-                        .position(|entry| accepts(&entry.matcher) && entry.times.map_or(true, |t| entry.hits < t))
+                        .position(|entry| accepts(&entry.matcher) && entry.max.map_or(true, |max| entry.hits < max))
                         .or_else(|| entries.iter().rposition(|entry| accepts(&entry.matcher)));
-                    chosen.map(|index| {
-                        entries[index].hits += 1;
-                        entries[index].returning.clone()
-                    })
+                    match chosen {
+                        None => MockAction::Unmatched,
+                        Some(index) => {
+                            let entry = &mut entries[index];
+                            entry.hits += 1;
+                            entry.calls.push(( #( #names.clone(), )* ));
+                            if let Some(once) = entry.queue.pop_front() {
+                                MockAction::Once(once)
+                            } else if let Some(message) = entry.panic.clone() {
+                                MockAction::Panic(message)
+                            } else if let Some(always) = entry.returning.clone() {
+                                MockAction::Always(always)
+                            } else if entry.queued_any {
+                                MockAction::Exhausted
+                            } else {
+                                MockAction::NoValue
+                            }
+                        }
+                    }
                 });
                 #finish
             }
@@ -500,6 +625,17 @@ fn expand(input: &ItemTrait) -> syn::Result<TokenStream2> {
             const MOCK_ID_KEY: soroban_sdk::Symbol = soroban_sdk::symbol_short!("mock_id");
 
             static NEXT_ID: ::core::sync::atomic::AtomicU64 = ::core::sync::atomic::AtomicU64::new(1);
+
+            /// What a contract function does with a call, decided while the
+            /// registry is borrowed and carried out after it is released.
+            enum MockAction<Q, R> {
+                Once(Q),
+                Always(R),
+                Panic(std::string::String),
+                Exhausted,
+                NoValue,
+                Unmatched,
+            }
 
             std::thread_local! {
                 static REGISTRY: ::core::cell::RefCell<std::collections::HashMap<u64, #state>> =
@@ -639,4 +775,88 @@ fn expand(input: &ItemTrait) -> syn::Result<TokenStream2> {
         #[allow(unused_imports)]
         #vis use #module::*;
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn expand_str(source: &str) -> syn::Result<String> {
+        let input: ItemTrait = syn::parse_str(source).expect("test input parses as a trait");
+        expand(&input).map(|tokens| tokens.to_string())
+    }
+
+    #[test]
+    fn expansion_generates_every_expectation_builder() {
+        let out = expand_str("pub trait Feed { fn price(env: Env, asset: Symbol) -> i128; }")
+            .expect("expands");
+        for builder in [
+            "fn returning <",
+            "fn returns (",
+            "fn returning_once <",
+            "fn returns_once (",
+            "fn panicking_with (",
+            "fn times (",
+            "fn once (",
+            "fn never (",
+            "fn at_least (",
+            "fn at_most (",
+            "fn with (",
+            "fn withf <",
+            "fn call_count (",
+            "fn calls (",
+        ] {
+            assert!(out.contains(builder), "expansion is missing `{builder}`");
+        }
+        assert!(out.contains("MockFeedPriceExpectation"));
+        assert!(out.contains("fn expect_price"));
+        assert!(out.contains("fn price_calls"));
+    }
+
+    #[test]
+    fn returning_once_stores_an_fn_once_queue() {
+        let out = expand_str("trait Ledger { fn credit(account: Address, amount: i128); }")
+            .expect("expands");
+        assert!(out.contains("VecDeque"));
+        assert!(out.contains("FnOnce (& Address , & i128)"));
+    }
+
+    #[test]
+    fn verify_names_the_bound_that_failed() {
+        let out = expand_str("trait Feed { fn price(asset: Symbol) -> i128; }").expect("expands");
+        for message in [
+            "expected at least {} call(s)",
+            "expected at most {} call(s)",
+            "expected between {} and {} call(s)",
+            "recorded {} calls: {:?}",
+        ] {
+            assert!(out.contains(message), "verify() is missing `{message}`");
+        }
+    }
+
+    #[test]
+    fn env_first_traits_still_implement_the_trait() {
+        let out = expand_str("pub trait Feed { fn price(env: Env, asset: Symbol) -> i128; }")
+            .expect("expands");
+        assert!(out.contains("impl super :: Feed for MockFeedContract"));
+    }
+
+    #[test]
+    fn unsupported_shapes_are_rejected() {
+        let generic = expand_str("trait Feed<T> { fn price(asset: T) -> i128; }");
+        assert!(generic
+            .unwrap_err()
+            .to_string()
+            .contains("cannot be generic"));
+        let receiver = expand_str("trait Feed { fn price(&self) -> i128; }");
+        assert!(receiver
+            .unwrap_err()
+            .to_string()
+            .contains("take no receiver"));
+        let empty = expand_str("trait Feed {}");
+        assert!(empty
+            .unwrap_err()
+            .to_string()
+            .contains("at least one function"));
+    }
 }

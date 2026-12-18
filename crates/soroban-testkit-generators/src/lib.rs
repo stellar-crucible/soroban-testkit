@@ -7,6 +7,8 @@ pub mod arbitrary;
 #[cfg(feature = "proptest")]
 pub mod authorization;
 #[cfg(feature = "proptest")]
+pub mod bls12_381;
+#[cfg(feature = "proptest")]
 pub mod bridge;
 #[cfg(feature = "proptest")]
 pub mod contract_struct;
@@ -25,7 +27,13 @@ pub mod financial;
 #[cfg(feature = "proptest")]
 pub mod fixed_point;
 #[cfg(feature = "proptest")]
+pub mod governance;
+#[cfg(feature = "proptest")]
+pub mod lending;
+#[cfg(feature = "proptest")]
 pub mod multisig;
+#[cfg(feature = "proptest")]
+pub mod orderbook;
 #[cfg(feature = "proptest")]
 pub mod payload_fuzz;
 #[cfg(feature = "proptest")]
@@ -51,6 +59,13 @@ pub mod xdr;
 
 #[cfg(feature = "proptest")]
 pub use authorization::{address_with_nonce, authorization_credential, sequential_nonces};
+#[cfg(feature = "proptest")]
+pub use bls12_381::{
+    bls_g1_point_bytes, bls_g2_point_bytes, bls_msm_batch, bls_scalar_bytes, g1_bytes_n,
+    g2_bytes_n, malformed_bls_point_bytes, scalar_bytes_n, BlsMsmBatch, MalformedBlsPoint,
+    MalformedReason, BLS_G1_COMPRESSED_LEN, BLS_G1_UNCOMPRESSED_LEN, BLS_G2_COMPRESSED_LEN,
+    BLS_G2_UNCOMPRESSED_LEN, BLS_SCALAR_MODULUS,
+};
 #[cfg(feature = "proptest")]
 pub use bridge::{
     bridge_packet, invalid_chain_packet, out_of_order_packet_stream, replayed_packet_stream,
@@ -88,7 +103,25 @@ pub use fixed_point::{
     compound_interest_params, i128_overflow_edge_pair, ray_rate, u256_bytes, wad_amount, RAY, WAD,
 };
 #[cfg(feature = "proptest")]
+pub use governance::{
+    delegation_graph, is_acyclic, proposal_lifecycle_sequence, quorum_boundary_ballot, quorum_met,
+    tally_ballot, voter_weight_distribution, Ballot, BallotOutcome, DelegationEdge,
+    DelegationGraph, ProposalEvent, VoterWeight, WeightDistribution,
+};
+#[cfg(feature = "proptest")]
+pub use lending::{
+    borrow_rate_bps, borrower_position, collateral_value, health_factor_bps, interest_rate_curve,
+    lending_regime, liquidation_bonus_bps, price_shock_trajectory, underwater_position,
+    BorrowerPosition, InterestRateCurve, LendingRegime, PriceShockTrajectory, ShockPattern,
+    HEALTH_FACTOR_SCALE, MAX_LIQUIDATION_BONUS_BPS,
+};
+#[cfg(feature = "proptest")]
 pub use multisig::{multisig_policy, MultisigPolicy, Signer};
+#[cfg(feature = "proptest")]
+pub use orderbook::{
+    crossing_order_book, crossing_order_book_with_spread, limit_order, match_market_order,
+    order_book_event_stream, LimitOrder, OrderBookEvent, OrderBookSnapshot, Side,
+};
 #[cfg(feature = "proptest")]
 pub use payload_fuzz::{
     adversarial_string, bounded_bytes, delimiter_injection_string, domain_label_string, uri_string,
