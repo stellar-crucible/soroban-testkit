@@ -1,5 +1,6 @@
 extern crate self as soroban_testkit_fixtures;
 
+pub mod actor_pool;
 pub mod adversarial;
 pub mod archival;
 pub mod archival_restore;
@@ -20,6 +21,8 @@ pub mod ledger_seed;
 pub mod migration;
 pub mod mock;
 pub mod mock_dex;
+pub mod mock_relayer;
+pub mod mock_yield_strategy;
 pub mod oracle;
 pub mod profiles;
 pub mod protocol_registry;
@@ -35,6 +38,10 @@ mod ttl_tests;
 pub mod twap_oracle;
 pub mod upgrade;
 
+pub use actor_pool::{
+    ActionStep, Actor, ActorPool, DeterministicScheduler, FailureKind, FundingRecord, RoundMetrics,
+    RoundStep, ScheduleFailure, SchedulePlan, ScheduleReport, ScheduledAction,
+};
 pub use branching::BranchingContext;
 pub use builder::TestContextBuilder;
 pub use checkpoint::ContextCheckpoint;
@@ -54,6 +61,14 @@ pub use deterministic_deployer::{DeterministicDeployer, SaltHierarchy};
 
 pub use migration::{MigrationError, MigrationRecord, MigrationRunner};
 pub use mock::{MockContract, MockContractBuilder, MockContractType};
+pub use mock_relayer::{
+    Attestation, BridgeError, MerkleTreeFixture, MockBridgeReceiver, MockBridgeReceiverClient,
+    MockRelayerFixture, RelayBatch, RelayPacket, RelayedMessage, ValidatorSignature,
+};
+pub use mock_yield_strategy::{
+    MockYieldStrategy, MockYieldStrategyClient, MockYieldStrategyFixture, StrategyAccounting,
+    YieldProfile, YieldStrategyError, SECONDS_PER_YEAR,
+};
 pub use oracle::{
     AssetPrice, MockPriceOracle, MockPriceOracleClient, OracleError, OracleHarness, Sep40Asset,
     Sep40PriceData,
