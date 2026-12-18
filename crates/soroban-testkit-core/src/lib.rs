@@ -17,6 +17,9 @@ pub mod reentrancy;
 pub mod stack_depth;
 pub mod storage;
 pub mod storage_fragmentation;
+
+#[doc(hidden)]
+pub use serde_json;
 pub mod tracer;
 pub mod ttl;
 pub mod wasm;
