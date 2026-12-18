@@ -1301,6 +1301,22 @@ fn transfer_args() -> impl Strategy<Value = (i128, i128)> {
   </div>
 </div>
 
+## Limit order-book strategies (`orderbook`)
+
+`limit_order(tick_size)`, `crossing_order_book(depth)`, `crossing_order_book_with_spread(depth, tightness_bps)` and `order_book_event_stream(len)` generate tick-aligned ladders, crossing/non-crossing books, and event streams where `Cancel`/`Modify` reference prior order ids.
+
+## Lending market strategies (`lending`)
+
+`borrower_position(max_ltv_bps)`, `underwater_position(liq_threshold_bps)`, `price_shock_trajectory(steps)` and `interest_rate_curve()` generate healthy, boundary, liquidatable and bad-debt positions, gradual decay/flash crash/partial recovery price paths, and piecewise rate curves.
+
+## Governance strategies (`governance`)
+
+`voter_weight_distribution(voters)`, `quorum_boundary_ballot(quorum_bps)`, `delegation_graph(voters)` and `proposal_lifecycle_sequence()` cover whale voters, zero weights, 50/50 ties, exact/±1-stroop quorum boundaries and acyclic delegations.
+
+## BLS12-381 strategies (`bls12_381`)
+
+`bls_scalar_bytes()`, `bls_g1_point_bytes()`, `bls_g2_point_bytes()`, `malformed_bls_point_bytes()` and `bls_msm_batch(max_len)` generate boundary scalars (`0`, `1`, `r - 1`, overflow), identity/generator points, malformed encodings, and `BytesN<96>`/`BytesN<192>` conversion helpers.
+
 ## Vesting schedule strategies (`vesting`)
 
 `vesting_schedule()`, `claim_timestamp_sequence(schedule)` and `revocation_scenario()` generate ordered `start <= cliff <= end` schedules with boundary-weighted claim times, dust and billion-token grants, and revocation scenarios proving `claimed + remaining_unvested + revoked == total_grant`.

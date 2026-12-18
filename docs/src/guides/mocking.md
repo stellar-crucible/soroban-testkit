@@ -83,10 +83,14 @@ Each `expect_*()` call adds an expectation. Configure it with:
 | `with(a, b, …)` | Only handle calls whose arguments equal these |
 | `withf(\|a, b, …\| bool)` | Only handle calls the predicate accepts |
 | `times(n)` / `once()` / `never()` | Expect exactly `n` matching calls; checked by `verify()` |
+| `at_least(n)` / `at_most(n)` | Expect `n` or more / `n` or fewer matching calls; combine them for a range |
+| `returning_once(\|a, b, …\| value)` | Answer the next matching call with this closure, once; chain calls to build a sequence |
+| `returns_once(value)` | Return `value` from the next matching call, once |
+| `panicking_with(message)` | Panic with `message` on matching calls, so the caller sees the dependency trap |
 
 When a call arrives, expectations are tried in creation order. The first whose
-matcher accepts the arguments and whose `times` limit is not yet reached
-handles the call. If all matching expectations are saturated, the last matching
+matcher accepts the arguments and whose upper limit (`times`, `once`, `never`,
+`at_most`) is not yet reached handles the call. If all matching expectations are saturated, the last matching
 one handles it anyway and its count goes over, so `verify()` reports the extra
 call.
 
@@ -97,6 +101,53 @@ oracle.expect_price().with(usdc.clone()).returns(100);
 oracle.expect_price().times(1).returns(1); // first call
 oracle.expect_price().returns(2);          // every call after that
 ```
+
+### Sequential return values
+
+`returning_once` and `returns_once` queue one answer each. A call uses the
+oldest unused one; when the queue is empty the call falls through to
+`panicking_with`, then to `returning`/`returns`:
+
+```rust
+oracle
+    .expect_price()
+    .returns_once(10)
+    .returns_once(20)
+    .returning_once(|asset| if *asset == xlm { 30 } else { 31 })
+    .returns(99); // every call after the third
+
+// 10, 20, 30, 99, 99, ...
+```
+
+A function with a return value whose queue ran out, with no `returning` or
+`returns` after it, fails the call with
+`mock Oracle::price has no return value left`. The closures passed to
+`returning_once` are `FnOnce`, so they may move values out.
+
+### Simulating a failing dependency
+
+`panicking_with` makes the mock trap, which is what a caller sees when a real
+dependency hits an assertion, runs out of budget or rejects its input:
+
+```rust
+oracle.expect_price().with(usdc.clone()).panicking_with("usdc feed halted");
+oracle.expect_price().returns(12);
+
+assert!(vault.try_value(&oracle.address(), &usdc, &1).is_err()); // trapped
+assert_eq!(vault.value(&oracle.address(), &xlm, &1), 12);        // unaffected
+```
+
+The call is recorded and counted before the panic, so `times`, `at_least` and
+the call history still see it. Queued `returning_once` answers run before the
+panic, which models a dependency that works a few times and then fails:
+
+```rust
+oracle.expect_price().returns_once(1).panicking_with("drained");
+```
+
+A contract calling through a `try_*` client gets `Err` back. A direct call
+from the test fails with the panic, and the message appears in the host's
+diagnostic log (`caught panic 'usdc feed halted' ...`).
 
 Functions returning `Result<T, E>` can return contract errors:
 
@@ -126,14 +177,34 @@ assert_eq!(calls[1], MockTokenInterfaceCall::Transfer { from, to, amount: 200 })
 assert_eq!(token.call_count(), 2);
 ```
 
+Each expectation also keeps the arguments of the calls *it* handled, which
+tells you which branch of a matcher fired:
+
+```rust
+let large = token.expect_transfer().withf(|_, _, amount| *amount > 1_000);
+let small = token.expect_transfer();
+
+// ...exercise the contract...
+
+assert_eq!(large.call_count(), 1);
+assert_eq!(large.calls(), vec![(from.clone(), to.clone(), 5_000)]);
+```
+
 ## Verifying expectations
 
-`verify()` panics with a line per unmet `times` expectation:
+`verify()` panics with a line per expectation whose call count is outside its
+bounds. Each line names the bound that failed and lists every recorded call
+to that function, so a missing or extra call is visible without a debugger:
 
 ```text
 mock Oracle expectations not met:
-  Oracle::price expectation #0: expected 2 call(s), got 1
+  Oracle::price expectation #0: expected 2 call(s), got 1; recorded price calls: [(Symbol(XLM),)]
+  Oracle::report expectation #0: expected at least 1 call(s), got 0; recorded report calls: []
+  Oracle::checked_price expectation #1: expected between 1 and 2 call(s), got 3; recorded checked_price calls: [...]
 ```
+
+A call no expectation matches fails with the arguments it was made with:
+`unexpected call to mock Oracle::price with arguments (Symbol(DOGE),)`.
 
 `checkpoint()` verifies and then clears every expectation and recorded call,
 for tests that run in phases; `reset()` clears without verifying.
