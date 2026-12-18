@@ -9,15 +9,18 @@ pub mod consensus;
 pub mod crypto;
 pub mod deterministic_deployer;
 pub mod event_indexer;
+pub mod event_timeline;
 pub mod eviction;
 pub mod failure_injector;
 pub mod gas_exhaustion;
 pub mod migration;
 pub mod mock;
+pub mod mock_dex;
 pub mod oracle;
 pub mod profiles;
 pub mod protocol_registry;
 pub mod reentrancy;
+pub mod sac;
 pub mod storage_compaction;
 pub mod topology;
 #[cfg(test)]
@@ -71,9 +74,18 @@ use soroban_testkit_core::StorageTier;
 pub use event_indexer::{
     EventIdentity, EventIndexerEmulator, EventIndexerError, EventPage, EventQuery, IndexedEvent,
 };
+pub use event_timeline::{AddressBook, EventTimelinePrinter, TimelineEntry, TimelineFilter};
 pub use eviction::StateEvictionSimulator;
 pub use gas_exhaustion::{
     ExecutionBudget, ExecutionReport, ExecutionStatus, ExhaustedResource, GasExhaustionHarness,
+};
+pub use mock_dex::{
+    MockDexContract, MockDexContractClient, MockDexError, MockDexFixture, MockDexFixtureBuilder,
+    SwapDirection, SwapRecord, BPS_DENOMINATOR, DEFAULT_FEE_BPS,
+};
+pub use sac::{
+    BalanceDeltaGuard, SacBalanceSnapshot, SacFixture, SacFixtureBuilder, SacRegistry,
+    DEFAULT_SAC_DECIMALS,
 };
 
 pub struct TestContext {
@@ -518,6 +530,20 @@ impl TestContext {
     /// Clear all checkpoints.
     pub fn clear_checkpoints(&mut self) {
         self.checkpoint_stack.clear();
+    }
+
+    /// Start building a Stellar Asset Contract fixture on this context's `Env`,
+    /// pre-configured with `self.admin` as the asset administrator.
+    pub fn register_sac(&self, symbol: impl Into<String>) -> SacFixtureBuilder<'_> {
+        SacFixture::builder(&self.env)
+            .symbol(symbol)
+            .admin(self.admin.clone())
+    }
+
+    /// Create an empty multi-asset [`SacRegistry`] bound to this context's
+    /// `Env` and `admin`.
+    pub fn sac_registry(&self) -> SacRegistry {
+        SacRegistry::from_context(self)
     }
 
     /// Generates a cryptographically signed authorization entry for testing invocation verification.
