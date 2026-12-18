@@ -9,6 +9,8 @@ pub mod authorization;
 #[cfg(feature = "proptest")]
 pub mod bls12_381;
 #[cfg(feature = "proptest")]
+pub mod bridge;
+#[cfg(feature = "proptest")]
 pub mod contract_struct;
 #[cfg(feature = "proptest")]
 pub mod cost_model;
@@ -23,6 +25,8 @@ pub mod executables;
 #[cfg(feature = "proptest")]
 pub mod financial;
 #[cfg(feature = "proptest")]
+pub mod fixed_point;
+#[cfg(feature = "proptest")]
 pub mod governance;
 #[cfg(feature = "proptest")]
 pub mod lending;
@@ -31,6 +35,8 @@ pub mod multisig;
 #[cfg(feature = "proptest")]
 pub mod orderbook;
 #[cfg(feature = "proptest")]
+pub mod payload_fuzz;
+#[cfg(feature = "proptest")]
 pub mod state_machine;
 #[cfg(feature = "proptest")]
 pub mod storage_tier;
@@ -38,6 +44,8 @@ pub mod storage_tier;
 pub mod strategies;
 #[cfg(feature = "proptest")]
 pub mod strkey;
+#[cfg(feature = "proptest")]
+pub mod subscription;
 #[cfg(feature = "proptest")]
 pub mod symbol;
 #[cfg(feature = "proptest")]
@@ -57,6 +65,11 @@ pub use bls12_381::{
     g2_bytes_n, malformed_bls_point_bytes, scalar_bytes_n, BlsMsmBatch, MalformedBlsPoint,
     MalformedReason, BLS_G1_COMPRESSED_LEN, BLS_G1_UNCOMPRESSED_LEN, BLS_G2_COMPRESSED_LEN,
     BLS_G2_UNCOMPRESSED_LEN, BLS_SCALAR_MODULUS,
+};
+#[cfg(feature = "proptest")]
+pub use bridge::{
+    bridge_packet, invalid_chain_packet, out_of_order_packet_stream, replayed_packet_stream,
+    BridgePacket,
 };
 #[cfg(feature = "proptest")]
 pub use cost_model::{
@@ -86,6 +99,10 @@ pub use financial::{
     stroop_amount, stroop_boundaries, MAX_BASIS_POINTS, MAX_TOKEN_SUPPLY, STROOPS_PER_UNIT,
 };
 #[cfg(feature = "proptest")]
+pub use fixed_point::{
+    compound_interest_params, i128_overflow_edge_pair, ray_rate, u256_bytes, wad_amount, RAY, WAD,
+};
+#[cfg(feature = "proptest")]
 pub use governance::{
     delegation_graph, is_acyclic, proposal_lifecycle_sequence, quorum_boundary_ballot, quorum_met,
     tally_ballot, voter_weight_distribution, Ballot, BallotOutcome, DelegationEdge,
@@ -106,6 +123,10 @@ pub use orderbook::{
     order_book_event_stream, LimitOrder, OrderBookEvent, OrderBookSnapshot, Side,
 };
 #[cfg(feature = "proptest")]
+pub use payload_fuzz::{
+    adversarial_string, bounded_bytes, delimiter_injection_string, domain_label_string, uri_string,
+};
+#[cfg(feature = "proptest")]
 pub use state_machine::{prop_state_machine_test, SorobanStateMachine, SorobanStateMachineRunner};
 #[cfg(feature = "proptest")]
 pub use storage_tier::{
@@ -122,6 +143,10 @@ pub use strategies::{
 pub use strkey::{
     account_strkey, contract_strkey, corrupted_strkey, valid_strkey, zero_account_strkey,
     zero_contract_strkey, Strkey, StrkeyError, StrkeyKind,
+};
+#[cfg(feature = "proptest")]
+pub use subscription::{
+    billing_plan, subscriber_action_sequence, subscription_timeline, BillingPlan, SubscriberAction,
 };
 #[cfg(feature = "proptest")]
 pub use symbol::{

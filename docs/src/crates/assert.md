@@ -4,7 +4,7 @@ Fluent matchers for contract events, authorizations and storage, so assertions r
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-assert</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">events · invocation · auth · balance · storage · budget_diff · budget · panic_msg · snapshot</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">events · invocation · auth · balance · storage · budget_diff · budget · chain · panic_msg · snapshot</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Style</span><span class="tk-spec__value">chainable builder</span></div>
 </div>
 
@@ -55,6 +55,7 @@ Fluent matchers for contract events, authorizations and storage, so assertions r
 | `assert_budget_diff_within!(..)` | Asserts relative gas savings between baseline and optimized closures with side-by-side failure diff table |
 | `assert_snapshot_matches!(name, value, env)` | Serializes contract state, events or return values to canonical JSON and compares with a committed snapshot |
 | `SnapshotOptions::new()` | Exact comparison by default; opt into address normalization and recursive field removal |
+| `AssertChain::new(&env)` | Composable fluent builder aggregating event, auth, budget, storage-tier, and balance-delta checks into one report |
 
 ## Event matching
 
@@ -1536,4 +1537,58 @@ snapshot assertion failed for "state after init": stored snapshot does not match
  }
 set UPDATE_SNAPSHOTS=1 to accept the new snapshot
 ```
+
+## Composable assertion chains (`AssertChain`)
+
+Integration tests often check events, authorizations, budget ceilings, storage tiers, and balance deltas after a single contract invocation. Running five separate assertions stops at the first panic and hides the remaining regressions. `AssertChain` evaluates **every** check in order and aggregates all failures into one numbered diagnostic report:
+
+```rust
+use soroban_testkit_assert::{AssertChain, StorageTier};
+
+AssertChain::new(&env)
+    .expect_event("deposit")
+    .expect_auth(&user, "deposit")
+    .expect_budget_under(1_000_000, 500_000)
+    .expect_storage_tier(&vault_id, "vault", StorageTier::Persistent)
+    .expect_balance_delta(&token_id, &user, pre_balance, -2_500)
+    .verify();
+```
+
+Use `.into_report()` to inspect the structured `ChainReport` without panicking:
+
+```rust
+let report = AssertChain::new(&env)
+    .expect_event("deposit")
+    .expect_auth(&user, "deposit")
+    .into_report();
+
+assert!(report.is_ok());
+assert_eq!(report.passed_count(), 2);
+```
+
+| Method | Checks |
+|--------|--------|
+| `expect_event(topic)` / `expect_event_from(contract, topic)` | At least one matching event was emitted |
+| `expect_no_event(topic)` | No event carrying `topic` was emitted |
+| `expect_event_matcher(label, &matcher, count)` | Pre-configured `EventMatcher` matches `count` events |
+| `expect_auth(invoker, function)` / `expect_auth_matcher(label, &matcher)` | Matching authorization was recorded |
+| `expect_auth_count(n)` | Exactly `n` authorizations were recorded |
+| `expect_budget_under(max_cpu, max_mem)` | Most recent invocation stayed within CPU and memory limits |
+| `expect_storage_tier(contract, key_pattern, tier)` | Storage key (or `*` pattern) resides in `tier` |
+| `expect_balance_delta(token, account, pre, expected_delta)` | SEP-41 token balance moved by `expected_delta` |
+| `verify()` / `into_report()` | Panics with numbered report on any failure, or returns `ChainReport` |
+
+Every step is rendered with `✓` / `✗` checkmarks followed by a numbered failure summary:
+
+```text
+AssertChain report: 2/4 passed, 2 failed
+  1. [✓] expect_event("deposit"): found 1 matching event(s)
+  2. [✗] expect_auth("withdraw"): Expected an authorization matching ...
+  3. [✓] expect_storage_tier("vault", persistent): key 'vault' is in persistent
+  4. [✗] expect_balance_delta(expected -9999): expected balance delta -9999, observed -2500 (pre=10000, post=7500)
+Failures (2):
+  1. [step 2] expect_auth("withdraw") — ...
+  2. [step 4] expect_balance_delta(expected -9999) — ...
+```
+
 

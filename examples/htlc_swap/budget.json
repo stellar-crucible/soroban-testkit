@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "cases": {
+    "claim": {
+      "cpu_insns": 199232,
+      "mem_bytes": 32119
+    },
+    "create_swap": {
+      "cpu_insns": 204471,
+      "mem_bytes": 34963
+    },
+    "refund": {
+      "cpu_insns": 210758,
+      "mem_bytes": 34706
+    }
+  }
+}
