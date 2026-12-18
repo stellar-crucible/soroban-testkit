@@ -14,6 +14,7 @@ pub mod failure_injector;
 pub mod gas_exhaustion;
 pub mod migration;
 pub mod mock;
+pub mod mock_gauge;
 pub mod oracle;
 pub mod profiles;
 pub mod protocol_registry;
@@ -39,6 +40,7 @@ pub use deterministic_deployer::{DeterministicDeployer, SaltHierarchy};
 
 pub use migration::{MigrationError, MigrationRecord, MigrationRunner};
 pub use mock::{MockContract, MockContractBuilder, MockContractType};
+pub use mock_gauge::{GaugeError, GaugeSnapshot, MockGauge, MockGaugeClient, MockGaugeFixture};
 pub use oracle::{
     AssetPrice, MockPriceOracle, MockPriceOracleClient, OracleError, OracleHarness, Sep40Asset,
     Sep40PriceData,
@@ -49,7 +51,7 @@ pub use protocol_registry::{
     ProtocolRegistryError, ProtocolRegistryHarness, ProtocolUpgradeLogEntry, ServiceRecord,
     ServiceRole, ServiceUpgradeRecord, UpgradeProxyContract, UpgradeProxyContractClient,
 };
-pub use soroban_testkit_fixtures_macros::mock_contract;
+pub use soroban_testkit_fixtures_macros::{mock_contract, testkit_fixture};
 pub use storage_compaction::{StorageCompactionReport, StorageCompactor};
 pub use topology::{
     AddressReference, ContractNode, DanglingReference, DependencyLink, InactiveContract,
@@ -948,5 +950,25 @@ mod tests {
             .chain(ctx.users.iter())
             .map(ScAddress::from)
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod fixture_macro_tests {
+    use crate::testkit_fixture;
+    use crate::NetworkProfile;
+
+    #[testkit_fixture(users = 4, ledger = 1000, profile = "testnet")]
+    fn parameterized_fixture_injects_configured_context() {
+        assert_eq!(ctx.users.len(), 4);
+        assert_eq!(ctx.sequence(), 1000);
+        assert_eq!(ctx.network_profile, NetworkProfile::Testnet);
+    }
+
+    #[testkit_fixture]
+    fn default_fixture_injects_local_context() {
+        assert_eq!(ctx.users.len(), 1);
+        assert_eq!(ctx.sequence(), 0);
+        assert_eq!(ctx.network_profile, NetworkProfile::Local);
     }
 }

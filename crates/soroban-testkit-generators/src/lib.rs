@@ -5,6 +5,8 @@ pub mod types;
 pub mod arbitrary;
 
 #[cfg(feature = "proptest")]
+pub mod amm_math;
+#[cfg(feature = "proptest")]
 pub mod authorization;
 #[cfg(feature = "proptest")]
 pub mod contract_struct;
@@ -22,6 +24,8 @@ pub mod executables;
 pub mod financial;
 #[cfg(feature = "proptest")]
 pub mod multisig;
+#[cfg(feature = "proptest")]
+pub mod sep41_allowance;
 #[cfg(feature = "proptest")]
 pub mod state_machine;
 #[cfg(feature = "proptest")]
@@ -41,6 +45,12 @@ pub mod tuples;
 #[cfg(feature = "proptest")]
 pub mod xdr;
 
+#[cfg(feature = "proptest")]
+pub use amm_math::{
+    asymmetric_pool_reserves, constant_product_out, pool_reserves, sqrt_price_x64,
+    swap_hop_sequence, tick_range, PoolReserves, SwapHop, TickRange, MAX_SQRT_RATIO, MAX_TICK,
+    MIN_SQRT_RATIO, MIN_TICK,
+};
 #[cfg(feature = "proptest")]
 pub use authorization::{address_with_nonce, authorization_credential, sequential_nonces};
 #[cfg(feature = "proptest")]
@@ -72,6 +82,11 @@ pub use financial::{
 };
 #[cfg(feature = "proptest")]
 pub use multisig::{multisig_policy, MultisigPolicy, Signer};
+#[cfg(feature = "proptest")]
+pub use sep41_allowance::{
+    allowance_action_sequence, allowance_grant, boundary_expiring_allowance, AllowanceAction,
+    AllowanceGrant, BOUNDARY_AMOUNTS, BOUNDARY_OFFSETS,
+};
 #[cfg(feature = "proptest")]
 pub use state_machine::{prop_state_machine_test, SorobanStateMachine, SorobanStateMachineRunner};
 #[cfg(feature = "proptest")]

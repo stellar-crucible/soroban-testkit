@@ -1300,3 +1300,11 @@ fn transfer_args() -> impl Strategy<Value = (i128, i128)> {
     <p class="tk-card__body"><a href="https://github.com/stellar-crucible/soroban-testkit/issues/16">#16</a> adds <code>Arbitrary</code> implementations behind an <code>arbitrary</code> flag, for the fuzzers that drive inputs through that crate instead of proptest — <span class="tk-badge tk-badge--brand">Medium 150 pts</span>. Until it lands there is no such flag.</p>
   </div>
 </div>
+
+## SEP-41 allowance lifecycle strategies (`sep41_allowance`)
+
+`allowance_grant(current_ledger)`, `boundary_expiring_allowance(current_ledger)` and `allowance_action_sequence(len)` generate valid, zeroed, boundary-expiring and expired allowance transitions over `Approve`, `TransferFrom`, `BurnFrom` and `AdvanceLedger`. Sequences shrink to minimal 2-step counterexamples.
+
+## AMM math strategies (`amm_math`)
+
+`pool_reserves()`, `asymmetric_pool_reserves()`, `tick_range(tick_spacing)`, `sqrt_price_x64()` and `swap_hop_sequence(max_hops)` generate balanced and extreme reserve pairs, spacing-aligned tick ranges, canonical sqrt prices and multi-hop swap routes with dust-input weighting.
