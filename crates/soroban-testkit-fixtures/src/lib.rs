@@ -4,6 +4,7 @@ pub mod archival;
 pub mod branching;
 pub mod builder;
 pub mod checkpoint;
+pub mod circuit_breaker;
 pub mod congestion;
 pub mod consensus;
 pub mod crypto;
@@ -18,7 +19,10 @@ pub mod oracle;
 pub mod profiles;
 pub mod protocol_registry;
 pub mod reentrancy;
+pub mod sig_bundle;
 pub mod storage_compaction;
+pub mod storage_pressure;
+pub mod table_runner;
 pub mod topology;
 #[cfg(test)]
 mod ttl_tests;
@@ -27,6 +31,10 @@ pub mod upgrade;
 pub use branching::BranchingContext;
 pub use builder::TestContextBuilder;
 pub use checkpoint::ContextCheckpoint;
+pub use circuit_breaker::{
+    CircuitBreakerError, LeakyPausableContract, PausableContract, PausableContractClient,
+    PauseCheck, PauseMatrixHarness, PauseMatrixReport, PausePhase,
+};
 pub use congestion::{
     CongestionSimulator, DelayReport, DEFAULT_BASE_FEE_STROOPS, DEFAULT_SECONDS_PER_LEDGER,
 };
@@ -49,8 +57,18 @@ pub use protocol_registry::{
     ProtocolRegistryError, ProtocolRegistryHarness, ProtocolUpgradeLogEntry, ServiceRecord,
     ServiceRole, ServiceUpgradeRecord, UpgradeProxyContract, UpgradeProxyContractClient,
 };
+pub use sig_bundle::{
+    corrupt_signature, duplicate_ed25519_signer, duplicate_secp256k1_signer, malleate_s,
+    swap_ed25519_signer, swap_secp256k1_signer, truncate_ed25519_quorum, truncate_secp256k1_quorum,
+    Ed25519SignatureEntry, Secp256k1SignatureEntry, SignatureBundleFixture,
+};
 pub use soroban_testkit_fixtures_macros::mock_contract;
 pub use storage_compaction::{StorageCompactionReport, StorageCompactor};
+pub use storage_pressure::{
+    CalibratedEntry, CeilingBreach, PressureLevel, PressureMeasurement, PressureReport,
+    StoragePressureFixture, LEDGER_ENTRY_CEILING_BYTES,
+};
+pub use table_runner::{CaseOutcome, CaseResult, TableTestReport, TableTestRunner, TestCaseSpec};
 pub use topology::{
     AddressReference, ContractNode, DanglingReference, DependencyLink, InactiveContract,
     TopologyReport, TopologyValidator, UninitializedLink,
