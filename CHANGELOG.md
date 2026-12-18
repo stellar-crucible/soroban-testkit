@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `soroban-testkit-mock` expectations gain `returning_once` / `returns_once` (a queue of one-shot answers consumed in order before the `returning` fallback), `panicking_with(message)` (the mock traps, after recording and counting the call), and `at_least(n)` / `at_most(n)` call-count bounds that combine into ranges. Each expectation exposes `call_count()` and `calls()` for the arguments it handled. `verify()` now names the bound that failed (`expected at least 2 call(s), got 1`) and lists the recorded arguments of that function, and an unmatched call reports its arguments. Existing `#[mock_contract]` usages and messages are unchanged. Documented in [Mocking Dependency Contracts](https://stellar-crucible.github.io/soroban-testkit/guides/mocking.html) ([#331](https://github.com/stellar-crucible/soroban-testkit/issues/331))
+
 ## [0.5.0] - 2026-12-06
 
 ### Added
