@@ -279,7 +279,7 @@ pub fn match_market_order(book: &OrderBookSnapshot, buy: bool, quantity: u128) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use proptest::strategy::{Strategy as _, ValueTree as _};
+    use proptest::strategy::ValueTree as _;
     use proptest::test_runner::TestRunner;
 
     #[test]

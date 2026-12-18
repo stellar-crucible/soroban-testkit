@@ -216,7 +216,7 @@ pub fn borrow_rate_bps(curve: &InterestRateCurve, utilization_bps: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use proptest::strategy::{Strategy as _, ValueTree as _};
+    use proptest::strategy::ValueTree as _;
     use proptest::test_runner::TestRunner;
 
     #[test]
