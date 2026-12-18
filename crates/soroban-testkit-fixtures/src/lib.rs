@@ -22,6 +22,7 @@ pub mod migration;
 pub mod mock;
 pub mod mock_dex;
 pub mod mock_relayer;
+pub mod mock_yield_strategy;
 pub mod oracle;
 pub mod profiles;
 pub mod protocol_registry;
@@ -63,6 +64,10 @@ pub use mock::{MockContract, MockContractBuilder, MockContractType};
 pub use mock_relayer::{
     Attestation, BridgeError, MerkleTreeFixture, MockBridgeReceiver, MockBridgeReceiverClient,
     MockRelayerFixture, RelayBatch, RelayPacket, RelayedMessage, ValidatorSignature,
+};
+pub use mock_yield_strategy::{
+    MockYieldStrategy, MockYieldStrategyClient, MockYieldStrategyFixture, StrategyAccounting,
+    YieldProfile, YieldStrategyError, SECONDS_PER_YEAR,
 };
 pub use oracle::{
     AssetPrice, MockPriceOracle, MockPriceOracleClient, OracleError, OracleHarness, Sep40Asset,

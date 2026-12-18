@@ -1681,3 +1681,50 @@ A signature that does not verify traps the call, because Soroban's
 `ed25519_verify` has no boolean form, so `try_receive` returns a host error for
 it. Use the receiver to see each defence fire, or run the same packets
 against your own bridge contract and compare.
+
+## Mock yield strategies for vault aggregators (`MockYieldStrategyFixture`)
+
+An aggregator spreads deposits over strategies that earn, lose, or will not
+give liquidity back on demand. `MockYieldStrategy` is an ERC-4626-style
+strategy over one SEP-41 token, with test controls for each of those, and
+`MockYieldStrategyFixture` registers any number of them on one environment.
+
+```rust
+use soroban_testkit_fixtures::{MockYieldStrategyFixture, TestContext, YieldProfile, SECONDS_PER_YEAR};
+
+let ctx = TestContext::new();
+let mut strategies = MockYieldStrategyFixture::new(&ctx.env); // or ::with_token(&env, sac)
+let stable = strategies.register("stable", YieldProfile::new(400, 0));     // 4% APY, never slashed
+let degen = strategies.register("degen", YieldProfile::new(2_500, 3_000)); // 25% APY, 30% slash
+strategies.mint(&aggregator, 10_000);
+
+aggregator_client.rebalance(&soroban_sdk::vec![&ctx.env, stable, degen]);
+
+strategies.advance_epoch(SECONDS_PER_YEAR / 12); // a month of each strategy's APY
+strategies.slash("degen");                       // its profile's 30% loss
+strategies.set_withdrawal_cap("stable", Some(500));
+
+assert_eq!(strategies.accounting("degen").lost, /* ... */);
+strategies.assert_conserved("degen");
+```
+
+| Contract function | Behaviour |
+| --- | --- |
+| `deposit(from, assets) -> shares` | moves tokens in; mints `assets * total_shares / total_assets`, rounded down (1:1 for the first deposit) |
+| `withdraw(owner, to, assets) -> shares` | moves tokens out; burns shares rounded up; fails with `WithdrawalCapExceeded` above the cap and `InsufficientShares` above the owner's balance |
+| `total_assets`, `total_shares`, `shares_of`, `convert_to_assets`, `convert_to_shares` | ERC-4626 views; assets are the strategy's token balance |
+| `max_withdraw(owner)` | the owner's assets, limited by the cap: what an aggregator should ask for |
+| `accrue_yield_bps(bps)` / `accrue_yield(amount)` | test control: pull a gain from the yield source; recorded as harvested |
+| `simulate_loss_bps(bps)` / `simulate_loss(amount)` | test control: send a loss to the loss sink; recorded as lost; above 10 000 bps is `InvalidBps` |
+| `set_withdrawal_cap(Option<i128>)` | test control: limit each withdrawal, or lift the limit |
+| `accounting()` | cumulative `deposited`, `withdrawn`, `harvested`, `lost` |
+
+Gains and losses move real tokens, so every holder's shares reprice at once
+and the aggregator sees exactly what a token balance shows. The fixture mints
+the gain to the yield source before each accrual, which needs a Stellar Asset
+Contract and mocked auths. `advance_epoch(seconds)` moves the ledger clock and
+accrues each strategy's pro-rata APY in registration order. A strategy whose
+shares are backed by nothing after a 100% loss refuses deposits with
+`StrategyWipedOut`. `assert_conserved(name)` checks
+`total_assets == deposited - withdrawn + harvested - lost`, which only breaks
+when tokens reach the strategy some other way, such as a direct transfer.
