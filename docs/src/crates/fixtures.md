@@ -4,7 +4,7 @@ A reusable test context inspired by Foundry's `setUp()`: one place to build the 
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-fixtures</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">lib · builder · mock · deterministic_deployer · migration · upgrade · event_indexer · gas_exhaustion · congestion · eviction · protocol_registry · failure_injector</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">lib · builder · mock · deterministic_deployer · migration · upgrade · event_indexer · gas_exhaustion · congestion · eviction · protocol_registry · failure_injector · ledger_seed · archival_restore · twap_oracle · adversarial</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Default</span><span class="tk-spec__value">mock_all_auths on</span></div>
 </div>
 
@@ -1056,6 +1056,102 @@ let asset = Sep40Asset::Other(Symbol::new(&env, "BTC"));
 let latest: Option<Sep40PriceData> = oracle.client().lastprice(&asset);
 assert_eq!(latest.unwrap().price, 6_400_000);
 assert_eq!(oracle.client().resolution(), 3_600);
+```
+
+## LedgerSeed and LedgerSeedLoader
+
+`LedgerSeed` and `LedgerSeedLoader` capture and restore reproducible ledger
+fixtures in a versioned JSON format — including ledger sequence, timestamp,
+protocol version, named accounts, and multi-tier contract storage entries
+(`Instance`, `Persistent`, and `Temporary`):
+
+```rust
+use soroban_testkit_fixtures::{LedgerSeed, LedgerSeedLoader, TestContext};
+
+// Export live context state and contract storage to JSON:
+let seed = LedgerSeed::export_from_context(&ctx, &[("vault", &contract_id)]);
+let json = seed.to_json_string();
+
+// Validate schema version & storage tiers, then rehydrate into a fresh Env:
+let parsed = LedgerSeedLoader::from_json_str(&json)?;
+let rehydrated = LedgerSeedLoader::new().rehydrate(&parsed)?;
+let new_contract = rehydrated.env.register(VaultContract, ());
+rehydrated.apply_contract("vault", &new_contract)?;
+```
+
+Malformed JSON, unsupported `schema_version` values, missing required fields,
+and unrecognized storage tiers return descriptive `LedgerSeedError` variants.
+
+## ArchivalRestoreHarness
+
+`ArchivalRestoreHarness` simulates Soroban state archival semantics across
+ledger-sequence jumps:
+
+- **Persistent (and Instance) entries** move into archived state once the
+  ledger passes their `live_until` threshold, disappear from live contract
+  reads while archived, and restore cleanly with exact state when
+  `restore_key` or `restore_all_persistent` is called.
+- **Temporary entries** vanish permanently once expired; attempting to restore
+  them returns `ArchivalError::TemporaryEntryCannotBeRestored`.
+
+```rust
+use soroban_testkit_fixtures::{ArchivalProtocol, ArchivalRestoreHarness};
+
+let mut harness = ArchivalRestoreHarness::new(&env, &contract_id)
+    .with_protocol(ArchivalProtocol::Protocol22);
+
+let advance = harness.advance_past_expiry(&env, "balance")?;
+assert!(harness.is_archived("balance"));
+
+let event = harness.restore_key(&env, "balance", 500)?;
+println!(
+    "Restored {} bytes at ledger {} for ~{} stroops",
+    event.restored_bytes, event.restored_at_ledger, event.estimated_fee_stroops
+);
+```
+
+## TwapOracleFixture
+
+`TwapOracleFixture` maintains a bounded ring buffer of timestamped price
+observations across `1..N` mock feeds and computes time-weighted average prices
+(`get_twap`) and multi-source medians (`get_median`):
+
+```rust
+use soroban_testkit_fixtures::TwapOracleFixture;
+
+let mut oracle = TwapOracleFixture::with_named_feeds(&["reflector", "pyth", "band"], 32)
+    .with_max_staleness(60);
+
+oracle.push_price_all(1_000, 1_000_000)?;
+oracle.inject_outlier(2, 1_000, 99_999_999)?;
+oracle.assert_median_rejects_outlier(1_000_000, 50);
+
+oracle.inject_flash_spike(&env, 0, 10_000_000, 5, 1_000_000, 5)?;
+oracle.assert_twap_dampens_spike(600, 1_000_000, 10_000_000, 800);
+```
+
+## AdversarialScenarioHarness
+
+`AdversarialScenarioHarness` models `Victim`, `Attacker`, and `Keeper` roles
+and executes structured MEV and griefing scenarios (`sandwich`,
+`first_depositor_donation`, and `dust_griefing`) while tracking per-step token
+balance deltas across every actor:
+
+```rust
+use soroban_testkit_fixtures::AdversarialScenarioHarness;
+
+let harness = AdversarialScenarioHarness::new(env)
+    .track_token("TOKEN_A", |e, addr| pool_client(e).bal_a(addr))
+    .track_token("TOKEN_B", |e, addr| pool_client(e).bal_b(addr));
+
+let report = harness.sandwich(
+    |e, attacker| { /* front-run */ },
+    |e, victim|   { /* victim swap with slippage bound */ },
+    |e, attacker| { /* back-run */ },
+);
+
+// Panics with a formatted step-by-step P&L breakdown if attacker profited:
+report.assert_attack_unprofitable(0);
 ```
 
 ## Extending fixtures
