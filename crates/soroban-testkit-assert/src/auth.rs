@@ -975,12 +975,18 @@ impl<'a> AuthMatcher<'a> {
     /// A matcher with no filters accepts any recorded authorization, which makes
     /// it the "something was authorized" assertion.
     pub fn assert_matches(&self) {
+        if let Err(msg) = self.check_matches() {
+            panic!("{msg}");
+        }
+    }
+
+    pub(crate) fn check_matches(&self) -> Result<String, String> {
         let auths = self.env.auths();
         if auths
             .iter()
             .any(|(invoker, invocation)| self.matches(invoker, invocation))
         {
-            return;
+            return Ok(format!("matched authorization {}", self.describe()));
         }
 
         let recorded = if auths.is_empty() {
@@ -999,12 +1005,12 @@ impl<'a> AuthMatcher<'a> {
                 .join("\n")
         };
 
-        panic!(
+        Err(format!(
             "Expected an authorization matching {}, found {} recorded authorization(s):\n{}",
             self.describe(),
             auths.len(),
             recorded,
-        );
+        ))
     }
 
     fn matches(&self, invoker: &Address, invocation: &AuthorizedInvocation) -> bool {

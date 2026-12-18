@@ -1,32 +1,47 @@
 extern crate self as soroban_testkit_fixtures;
 
+pub mod adversarial;
 pub mod archival;
+pub mod archival_restore;
 pub mod branching;
 pub mod builder;
 pub mod checkpoint;
+pub mod circuit_breaker;
 pub mod congestion;
 pub mod consensus;
 pub mod crypto;
 pub mod deterministic_deployer;
 pub mod event_indexer;
+pub mod event_timeline;
 pub mod eviction;
 pub mod failure_injector;
 pub mod gas_exhaustion;
+pub mod ledger_seed;
 pub mod migration;
 pub mod mock;
+pub mod mock_dex;
 pub mod oracle;
 pub mod profiles;
 pub mod protocol_registry;
 pub mod reentrancy;
+pub mod sac;
+pub mod sig_bundle;
 pub mod storage_compaction;
+pub mod storage_pressure;
+pub mod table_runner;
 pub mod topology;
 #[cfg(test)]
 mod ttl_tests;
+pub mod twap_oracle;
 pub mod upgrade;
 
 pub use branching::BranchingContext;
 pub use builder::TestContextBuilder;
 pub use checkpoint::ContextCheckpoint;
+pub use circuit_breaker::{
+    CircuitBreakerError, LeakyPausableContract, PausableContract, PausableContractClient,
+    PauseCheck, PauseMatrixHarness, PauseMatrixReport, PausePhase,
+};
 pub use congestion::{
     CongestionSimulator, DelayReport, DEFAULT_BASE_FEE_STROOPS, DEFAULT_SECONDS_PER_LEDGER,
 };
@@ -44,17 +59,40 @@ pub use oracle::{
     Sep40PriceData,
 };
 pub use profiles::NetworkProfile;
+
+pub use adversarial::{
+    assert_attack_unprofitable, ActorRole, AdversarialScenarioHarness, ScenarioReport, StepReport,
+};
+pub use archival_restore::{
+    estimate_restoration_fee, ArchivalAdvanceReport, ArchivalError, ArchivalProtocol,
+    ArchivalRestoreHarness, RestorationEvent,
+};
+pub use ledger_seed::{
+    ContractSeed, LedgerSeed, LedgerSeedError, LedgerSeedLoader, LedgerSeedMetadata,
+    RehydratedSeed, SeedStorageEntry, SeedValue, LEDGER_SEED_SCHEMA_VERSION,
+};
 pub use protocol_registry::{
     ConsumerContract, ProtocolRegistryContract, ProtocolRegistryContractClient,
     ProtocolRegistryError, ProtocolRegistryHarness, ProtocolUpgradeLogEntry, ServiceRecord,
     ServiceRole, ServiceUpgradeRecord, UpgradeProxyContract, UpgradeProxyContractClient,
 };
+pub use sig_bundle::{
+    corrupt_signature, duplicate_ed25519_signer, duplicate_secp256k1_signer, malleate_s,
+    swap_ed25519_signer, swap_secp256k1_signer, truncate_ed25519_quorum, truncate_secp256k1_quorum,
+    Ed25519SignatureEntry, Secp256k1SignatureEntry, SignatureBundleFixture,
+};
 pub use soroban_testkit_fixtures_macros::mock_contract;
 pub use storage_compaction::{StorageCompactionReport, StorageCompactor};
+pub use storage_pressure::{
+    CalibratedEntry, CeilingBreach, PressureLevel, PressureMeasurement, PressureReport,
+    StoragePressureFixture, LEDGER_ENTRY_CEILING_BYTES,
+};
+pub use table_runner::{CaseOutcome, CaseResult, TableTestReport, TableTestRunner, TestCaseSpec};
 pub use topology::{
     AddressReference, ContractNode, DanglingReference, DependencyLink, InactiveContract,
     TopologyReport, TopologyValidator, UninitializedLink,
 };
+pub use twap_oracle::{FlashSpikeReport, PriceObservation, TwapOracleError, TwapOracleFixture};
 pub use upgrade::{
     deploy_uploaded, ContractUpgradeHarness, MigrationOutcome, UpgradeError, UpgradeRecord,
 };
@@ -71,9 +109,18 @@ use soroban_testkit_core::StorageTier;
 pub use event_indexer::{
     EventIdentity, EventIndexerEmulator, EventIndexerError, EventPage, EventQuery, IndexedEvent,
 };
+pub use event_timeline::{AddressBook, EventTimelinePrinter, TimelineEntry, TimelineFilter};
 pub use eviction::StateEvictionSimulator;
 pub use gas_exhaustion::{
     ExecutionBudget, ExecutionReport, ExecutionStatus, ExhaustedResource, GasExhaustionHarness,
+};
+pub use mock_dex::{
+    MockDexContract, MockDexContractClient, MockDexError, MockDexFixture, MockDexFixtureBuilder,
+    SwapDirection, SwapRecord, BPS_DENOMINATOR, DEFAULT_FEE_BPS,
+};
+pub use sac::{
+    BalanceDeltaGuard, SacBalanceSnapshot, SacFixture, SacFixtureBuilder, SacRegistry,
+    DEFAULT_SAC_DECIMALS,
 };
 
 pub struct TestContext {
@@ -518,6 +565,20 @@ impl TestContext {
     /// Clear all checkpoints.
     pub fn clear_checkpoints(&mut self) {
         self.checkpoint_stack.clear();
+    }
+
+    /// Start building a Stellar Asset Contract fixture on this context's `Env`,
+    /// pre-configured with `self.admin` as the asset administrator.
+    pub fn register_sac(&self, symbol: impl Into<String>) -> SacFixtureBuilder<'_> {
+        SacFixture::builder(&self.env)
+            .symbol(symbol)
+            .admin(self.admin.clone())
+    }
+
+    /// Create an empty multi-asset [`SacRegistry`] bound to this context's
+    /// `Env` and `admin`.
+    pub fn sac_registry(&self) -> SacRegistry {
+        SacRegistry::from_context(self)
     }
 
     /// Generates a cryptographically signed authorization entry for testing invocation verification.

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "cases": {
+    "claim": {
+      "cpu_insns": 309432,
+      "mem_bytes": 49839
+    },
+    "donate": {
+      "cpu_insns": 346410,
+      "mem_bytes": 56937
+    },
+    "finalize": {
+      "cpu_insns": 295958,
+      "mem_bytes": 48751
+    },
+    "register_project": {
+      "cpu_insns": 157429,
+      "mem_bytes": 26098
+    }
+  }
+}
