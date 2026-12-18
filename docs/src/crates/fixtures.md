@@ -1619,3 +1619,65 @@ ends with the replay instruction, for example
 | `per_role`, `per_action` | step counts per role and per action name |
 | `rejections` | `label action: reason` for every rejected step |
 | `step` | the clock and sequence step taken after the round |
+
+## Cross-chain relayer and Merkle proofs (`MockRelayerFixture`, `MerkleTreeFixture`)
+
+Contracts that accept bridged messages check that a message is included under
+a root and that enough validators signed the root. These fixtures build both,
+plus the broken variants an attacker would send.
+
+```rust
+use soroban_sdk::{Bytes, Env};
+use soroban_testkit_fixtures::{BridgeError, MerkleTreeFixture, MockBridgeReceiverClient, MockRelayerFixture};
+
+let env = Env::default();
+let mut relayer = MockRelayerFixture::new(&env, 7, 5); // 5-of-7 Ed25519 validators
+relayer.queue(1, Bytes::from_slice(&env, b"mint 100 to alice"));
+relayer.queue(1, Bytes::from_slice(&env, b"mint 7 to bob"));
+let batch = relayer.seal_batch(); // root, attestation and one packet per message
+
+let packet = &batch.packets[1];
+let bridge = MockBridgeReceiverClient::new(&env, &relayer.register_receiver()); // or your own contract
+bridge.receive(&packet.message, &packet.proof, &batch.attestation);
+
+// Attacks
+let replay = relayer.replay(packet);
+let wrong_sibling = MerkleTreeFixture::corrupt_sibling(&env, &packet.proof, 0);
+let truncated = MerkleTreeFixture::truncate(&packet.proof);
+let mut altered = packet.message.clone();
+altered.payload = MerkleTreeFixture::flip_leaf(&env, &altered.payload);
+let short = relayer.attest_with(batch.attestation.batch_id, &batch.attestation.root, &[0, 1]);
+```
+
+**Trees.** `MerkleTreeFixture::new(&env, &leaves)` (also `from_slices`,
+`from_messages`, `from_leaf_hashes`) builds a SHA-256 tree with the host's
+`env.crypto().sha256`. Leaves hash as `sha256(0x00 || data)` and nodes as
+`sha256(0x01 || min(a, b) || max(a, b))`; an unpaired node is promoted rather
+than duplicated. `proof(i)` returns the siblings from leaf to root as
+`Vec<BytesN<32>>`, with no direction flags because pairs are sorted, and
+`verify_proof(&env, &root, &leaf, &proof)` folds it back. Every leaf of every
+tree from 1 to 64 leaves is checked by the crate's tests, and so is rejection of
+each tampered form.
+
+**Validators.** `MockRelayerFixture::new(&env, n, m)` derives `n` Ed25519
+keypairs from a fixed seed (`with_seed` changes it), so a failing test replays
+with the same keys. Validators sign `attestation_digest(batch_id, root)`:
+`sha256("soroban-testkit/bridge-attestation" || batch_id || root)`, binding the
+batch id so a signature cannot be moved to another batch. `seal_batch()` signs
+with validators `0..m`; `seal_batch_signed_by(&[..])` and `attest_with` pick the
+signers, including too few or repeated ones. `verify_attestation` and
+`valid_signers` check an attestation off-chain without trapping.
+
+**Nonces and replay.** `queue(chain, payload)` numbers messages per source
+chain from 1. `queue_with_nonce` reuses or skips a nonce on purpose, and
+`replay(&packet)` returns an identical packet.
+
+**Reference receiver.** `relayer.register_receiver()` deploys
+`MockBridgeReceiver` trusting the relayer's keys and threshold and returns its
+address; wrap it in `MockBridgeReceiverClient::new(&env, &address)`. Its `receive`
+checks signers, quorum, inclusion and replay in that order and returns
+`BridgeError::{UnknownValidator, DuplicateSigner, QuorumNotMet, InvalidProof, NonceReplayed}`.
+A signature that does not verify traps the call, because Soroban's
+`ed25519_verify` has no boolean form, so `try_receive` returns a host error for
+it. Use the receiver to see each defence fire, or run the same packets
+against your own bridge contract and compare.

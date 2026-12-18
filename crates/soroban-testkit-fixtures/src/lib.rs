@@ -21,6 +21,7 @@ pub mod ledger_seed;
 pub mod migration;
 pub mod mock;
 pub mod mock_dex;
+pub mod mock_relayer;
 pub mod oracle;
 pub mod profiles;
 pub mod protocol_registry;
@@ -59,6 +60,10 @@ pub use deterministic_deployer::{DeterministicDeployer, SaltHierarchy};
 
 pub use migration::{MigrationError, MigrationRecord, MigrationRunner};
 pub use mock::{MockContract, MockContractBuilder, MockContractType};
+pub use mock_relayer::{
+    Attestation, BridgeError, MerkleTreeFixture, MockBridgeReceiver, MockBridgeReceiverClient,
+    MockRelayerFixture, RelayBatch, RelayPacket, RelayedMessage, ValidatorSignature,
+};
 pub use oracle::{
     AssetPrice, MockPriceOracle, MockPriceOracleClient, OracleError, OracleHarness, Sep40Asset,
     Sep40PriceData,
