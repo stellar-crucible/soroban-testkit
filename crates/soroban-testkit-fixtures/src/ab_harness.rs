@@ -61,9 +61,11 @@ pub enum Side {
     B,
 }
 
+type StepRunner = Box<dyn Fn(&TestContext, Side) -> StepObservation>;
+
 struct StepSpec {
     label: String,
-    run: Box<dyn Fn(&TestContext, Side) -> StepObservation>,
+    run: StepRunner,
 }
 
 /// Side-by-side outcome for one step.
@@ -233,12 +235,12 @@ impl AbComparisonHarness {
         for step in &self.steps {
             self.ctx_a.env.cost_estimate().budget().reset_tracker();
             let obs_a = (step.run)(&self.ctx_a, Side::A);
-            let events_a = self.ctx_a.env.events().all().events().len() as usize;
+            let events_a = self.ctx_a.env.events().all().events().len();
             let budget_a = AbBudget::capture(&self.ctx_a.env);
 
             self.ctx_b.env.cost_estimate().budget().reset_tracker();
             let obs_b = (step.run)(&self.ctx_b, Side::B);
-            let events_b = self.ctx_b.env.events().all().events().len() as usize;
+            let events_b = self.ctx_b.env.events().all().events().len();
             let budget_b = AbBudget::capture(&self.ctx_b.env);
 
             let match_return = obs_a.return_value == obs_b.return_value;

@@ -19,7 +19,6 @@ const INDEX: Symbol = symbol_short!("index");
 const SHARES: Symbol = symbol_short!("shares");
 const TOTAL_SHARES: Symbol = symbol_short!("tshares");
 const CAP: Symbol = symbol_short!("cap");
-const ALLOW_AMOUNT: Symbol = symbol_short!("aamount");
 const ALLOW_EXPIRY: Symbol = symbol_short!("aexpiry");
 
 /// Errors shared by the weird-token fixtures.

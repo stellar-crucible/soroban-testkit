@@ -8,7 +8,7 @@
 
 use std::fmt;
 
-use soroban_sdk::{contract, contracterror, contractimpl, Address, Env, String as SorobanString};
+use soroban_sdk::{contract, contracterror, contractimpl, Address, Env};
 
 /// The four conventional roles used by the runner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
