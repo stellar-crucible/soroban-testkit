@@ -14,6 +14,11 @@ A comprehensive testing and debugging toolkit for [Soroban](https://developers.s
 [![crates.io](https://img.shields.io/crates/v/soroban-testkit-core?label=crates.io&color=brightgreen)](https://crates.io/crates/soroban-testkit-core)
 [![Stellar Wave](https://img.shields.io/badge/Stellar%20Wave-Drips-5319E7.svg)](https://www.drips.network/wave/stellar)
 
+> Part of the **Stellar Crucible** smart contract engineering suite:
+> - **[soroban-testkit](https://github.com/stellar-crucible/soroban-testkit)** — Dynamic property testing, mock ledger harnesses, and event matchers.
+> - **[soroban-guard](https://github.com/stellar-crucible/soroban-guard)** — AST static security auditing and testkit invariant synthesizer.
+> - **[soroban-bench](https://github.com/stellar-crucible/soroban-bench)** — Macro-benchmarking, gas regression baselines, and storage rent simulations.
+
 ## Documentation
 
 | Guide | Read it |
@@ -23,7 +28,7 @@ A comprehensive testing and debugging toolkit for [Soroban](https://developers.s
 | First test in 5 minutes | [Quick start](https://stellar-crucible.github.io/soroban-testkit/getting-started/quick-start.html) |
 | Troubleshooting | [Troubleshooting](https://stellar-crucible.github.io/soroban-testkit/getting-started/troubleshooting.html) |
 | Crate references | [core](https://stellar-crucible.github.io/soroban-testkit/crates/core.html) · [assert](https://stellar-crucible.github.io/soroban-testkit/crates/assert.html) · [fixtures](https://stellar-crucible.github.io/soroban-testkit/crates/fixtures.html) · [generators](https://stellar-crucible.github.io/soroban-testkit/crates/generators.html) |
-| Recipes | [Testing patterns](https://stellar-crucible.github.io/soroban-testkit/guides/testing-patterns.html) · [Worked example: counter](https://stellar-crucible.github.io/soroban-testkit/guides/counter-example.html) · [Budget-aware testing](https://stellar-crucible.github.io/soroban-testkit/guides/budget-testing.html) · [Property testing](https://stellar-crucible.github.io/soroban-testkit/guides/property-testing.html) |
+| Recipes | [Testing patterns](https://stellar-crucible.github.io/soroban-testkit/guides/testing-patterns.html) · [Worked example: counter](https://stellar-crucible.github.io/soroban-testkit/guides/counter-example.html) · [Worked example: token](https://stellar-crucible.github.io/soroban-testkit/guides/token-example.html) · [Budget-aware testing](https://stellar-crucible.github.io/soroban-testkit/guides/budget-testing.html) · [Property testing](https://stellar-crucible.github.io/soroban-testkit/guides/property-testing.html) |
 | Contribute & earn | [Contributing guide](https://stellar-crucible.github.io/soroban-testkit/contributing.html) · [Roadmap](https://stellar-crucible.github.io/soroban-testkit/roadmap.html) |
 
 ## Why Testkit?
@@ -42,10 +47,12 @@ Testkit fills these gaps with domain-specific tooling that complements (not repl
 
 | Crate | Description |
 |-------|-------------|
-| [`soroban-testkit-core`](crates/soroban-testkit-core) | Budget snapshots, error decoding, storage inspection |
+| [`soroban-testkit-core`](crates/soroban-testkit-core) | Budget snapshots, error decoding, memory pressure profiles, storage inspection |
 | [`soroban-testkit-assert`](crates/soroban-testkit-assert) | Ergonomic assertion matchers for events and authorizations |
-| [`soroban-testkit-fixtures`](crates/soroban-testkit-fixtures) | Reusable test context builder and setup framework |
-| [`soroban-testkit-generators`](crates/soroban-testkit-generators) | Soroban-aware property testing strategies for proptest |
+| [`soroban-testkit-fixtures`](crates/soroban-testkit-fixtures) | Reusable test context builder, ledger control, archival sweeps and declarative mock contracts |
+| [`soroban-testkit-fixtures-macros`](crates/soroban-testkit-fixtures-macros) | `#[mock_contract]`, the attribute behind declarative mock contracts |
+| [`soroban-testkit-generators`](crates/soroban-testkit-generators) | Soroban-aware property testing strategies for proptest, and `Arbitrary` impls for cargo-fuzz |
+| [`soroban-testkit-mock`](crates/soroban-testkit-mock) | `#[mock_contract]`: generate mock dependency contracts from a trait |
 
 ## Quick Start
 
@@ -53,16 +60,16 @@ Add to your contract's `Cargo.toml`, from [crates.io](https://crates.io):
 
 ```toml
 [dev-dependencies]
-soroban-testkit-fixtures = "0.4.1"
-soroban-testkit-assert = "0.4.1"
+soroban-testkit-fixtures = "0.5.0"
+soroban-testkit-assert = "0.5.0"
 ```
 
 If you would rather pin the source, the same crates resolve from the release tag — a tag always points at a commit whose CI is green:
 
 ```toml
 [dev-dependencies]
-soroban-testkit-fixtures = { git = "https://github.com/stellar-crucible/soroban-testkit", tag = "v0.4.1" }
-soroban-testkit-assert = { git = "https://github.com/stellar-crucible/soroban-testkit", tag = "v0.4.1" }
+soroban-testkit-fixtures = { git = "https://github.com/stellar-crucible/soroban-testkit", tag = "v0.5.0" }
+soroban-testkit-assert = { git = "https://github.com/stellar-crucible/soroban-testkit", tag = "v0.5.0" }
 ```
 
 ### Test Fixtures
@@ -173,10 +180,15 @@ soroban-testkit/
 │   ├── soroban-testkit-core/         # Budget, error, storage utilities
 │   ├── soroban-testkit-assert/       # Event and auth assertion matchers
 │   ├── soroban-testkit-fixtures/     # Test context builder and fixtures
-│   └── soroban-testkit-generators/   # Property testing strategies
+│   ├── soroban-testkit-generators/   # Property testing strategies, arbitrary impls
+│   └── soroban-testkit-mock/         # #[mock_contract] proc macro
 ├── examples/
-│   └── counter/              # Contract + integration tests using every crate
-│                             # + budget.json: the costs CI holds them to
+│   ├── counter/        # Contract + integration tests using every crate
+│   │                   # + budget.json: the costs CI holds them to
+│   ├── token/          # ERC-20 style contract, one test file per crate
+│   ├── bounty_escrow/  # Bounty escrow with multi-signature release
+│   ├── subscription/   # Recurring billing drawn from a token allowance
+│   └── multisig_vault/ # Timelocked M-of-N treasury, one test file per crate
 ├── docs/                     # mdBook documentation source (theme/custom.css)
 ├── .github/                  # CI, docs deploy, budget baseline, templates, CODEOWNERS
 ├── Cargo.toml                # Workspace root
@@ -186,7 +198,7 @@ soroban-testkit/
 ## Development
 
 ```bash
-cargo test --workspace --locked      # 182 tests: all four crates + examples/counter
+cargo test --workspace --locked      # 470 tests: all four crates + all four examples
                                      # 2 more are #[ignore]d — CI checks them against a pinned SDK
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo fmt --all --check
@@ -202,6 +214,36 @@ memory ceilings, and a `#[should_panic]` case that shows an unmocked
 what `get` and `increment` cost, and the `Budget baseline` workflow re-measures
 them on every pull request so a storage read nobody intended cannot slip in as a
 free change.
+
+[`examples/token`](examples/token) is an ERC-20 shaped token, and it is the
+example for the parts a counter cannot reach: a three-field event payload
+(`from`, `to`, `amount`), two contracts registered in the same environment, an
+allowance a spender draws down, and a `proptest` suite over generated amounts
+and both address formats. Its four test files split by crate — `src/test.rs` on
+fixtures, `tests/assert_events.rs` on assertions, `tests/budget_and_storage.rs`
+on core, `tests/property.rs` on generators — so each one reads as a page of the
+documentation that happens to run. [Worked Example: Token](https://stellar-crucible.github.io/soroban-testkit/guides/token-example.html)
+walks through them.
+
+[`examples/subscription`](examples/subscription) is recurring billing, and it is
+the example for what depends on both the ledger clock and a token allowance: a
+subscriber fixes a fee and an interval, approves the contract as a spender, and
+the merchant can draw exactly that fee once per period. Its suite advances the
+clock with `advance_time`, measures each cycle against a budget ceiling, and
+proves with a property test that repeated or premature calls cannot withdraw
+more than the authorized fee. [Worked Example: Subscription](https://stellar-crucible.github.io/soroban-testkit/guides/subscription-example.html)
+walks through it.
+
+[`examples/domain_service`](examples/domain_service) is a name registry, and it is
+the example for what depends on the ledger rather than on a value: a term is
+validated by `env.ledger().timestamp()` instead of a stored flag, a grace period
+keeps an expired name with its previous owner before anyone can claim it, and
+records only resolve while the term lasts. Its suite also carries the storage
+growth benchmark — every registration rewrites one `domains` map, so the test
+measures bytes per name rather than keys per name — and the property that every
+term length becomes claimable exactly one second past expiry plus grace.
+[Worked Example: Domain Service](https://stellar-crucible.github.io/soroban-testkit/guides/domain-service-example.html)
+walks through it.
 
 ## Community
 

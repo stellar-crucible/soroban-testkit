@@ -14,4 +14,11 @@ rust-version.workspace = true
 
 [dependencies]
 soroban-sdk = { workspace = true }
-soroban-testkit-core = { path = "../soroban-testkit-core", version = "0.4.1" }
+soroban-env-host = { workspace = true }
+soroban-testkit-core = { path = "../soroban-testkit-core", version = "0.5.0" }
+ed25519-dalek = { version = "2.2.0", default-features = false, features = ["rand_core"] }
+k256 = { version = "0.13.4", default-features = false, features = ["ecdsa", "arithmetic"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rand_core = { version = "0.6.4", default-features = false, features = ["getrandom"] }
+soroban-testkit-fixtures-macros = { path = "../soroban-testkit-fixtures-macros", version = "0.5.0" }

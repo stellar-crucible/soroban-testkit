@@ -4,16 +4,52 @@ members = [
     "crates/soroban-testkit-core",
     "crates/soroban-testkit-assert",
     "crates/soroban-testkit-fixtures",
+    "crates/soroban-testkit-fixtures-macros",
     "crates/soroban-testkit-generators",
     "examples/counter",
     "examples/royalty_splitter",
     "examples/p2p_bonds",
     "examples/smart_account",
     "examples/invoice_factoring",
+    "examples/domain_service",
+    "examples/token",
+    "examples/subscription",
+    "examples/bounty_escrow",
+    "examples/vesting_escrow",
+    "examples/escrow",
+    "examples/auction",
+    "examples/multisig_vault",
+    "examples/guardian_treasury",
+    "examples/rebasing_treasury",
+    "examples/referral_engine",
+    "examples/rate_limited_treasury",
+    "examples/milestone_payroll",
+    "examples/flash_mint",
+    "examples/flash_loan",
+    "examples/crowdfunding",
+    "examples/liquid_staking",
+    "examples/staking",
+    "examples/cdp",
+    "examples/lending",
+    "examples/dynamic_amm",
+    "examples/orderbook",
+    "examples/nft",
+    "examples/vamm",
+    "examples/amm",
+    "examples/concentrated_amm",
+    "examples/portfolio_vault",
+    "examples/governance",
+    "examples/revolving_credit",
+    "examples/validator_delegation",
+    "examples/liquidity_bootstrapping",
+    "examples/netting_clearinghouse",
+    "crates/soroban-testkit-mock",
 ]
+# The cargo-fuzz project needs nightly and libFuzzer; it has its own workspace.
+exclude = ["crates/soroban-testkit-generators/fuzz"]
 
 [workspace.package]
-version = "0.4.1"
+version = "0.5.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/stellar-crucible/soroban-testkit"

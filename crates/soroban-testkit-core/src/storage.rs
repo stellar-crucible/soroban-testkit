@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use soroban_sdk::{
-    xdr::{ContractDataDurability, LedgerEntryData, LedgerKey, ScAddress, ScVal},
+    xdr::{ContractDataDurability, LedgerEntryData, LedgerKey, Limits, ScAddress, ScVal, WriteXdr},
     Address, Env,
 };
 
@@ -31,6 +31,8 @@ pub struct StorageEntry {
     pub key: String,
     pub tier: StorageTier,
     pub value: String,
+    /// The stored value as its XDR bytes, exactly as the ledger holds it.
+    pub bytes: Vec<u8>,
     /// Ledger sequence the entry dies at; `None` when the entry never expires.
     pub live_until: Option<u32>,
 }
@@ -43,6 +45,11 @@ impl StorageEntry {
     /// `tier:key`, the form failure messages quote.
     pub fn qualified(&self) -> String {
         format!("{}:{}", self.tier.as_str(), self.key)
+    }
+
+    /// The stored value's XDR bytes, exactly as the ledger holds them.
+    pub fn value_bytes(&self) -> &[u8] {
+        &self.bytes
     }
 }
 
@@ -92,6 +99,7 @@ impl StorageSnapshot {
                                 key,
                                 tier: StorageTier::Instance,
                                 value: render(&item.val),
+                                bytes: xdr_bytes(&item.val),
                                 live_until: *live_until,
                             },
                         );
@@ -109,6 +117,7 @@ impl StorageSnapshot {
                             key,
                             tier,
                             value: render(&stored.val),
+                            bytes: xdr_bytes(&stored.val),
                             live_until: *live_until,
                         },
                     );
@@ -395,7 +404,7 @@ fn names(entries: &[StorageEntry]) -> Vec<String> {
     entries.iter().map(StorageEntry::qualified).collect()
 }
 
-fn contract_hash(address: &ScAddress) -> Option<[u8; 32]> {
+pub(crate) fn contract_hash(address: &ScAddress) -> Option<[u8; 32]> {
     let ScAddress::Contract(id) = address else {
         return None;
     };
@@ -403,7 +412,7 @@ fn contract_hash(address: &ScAddress) -> Option<[u8; 32]> {
 }
 
 /// The 32-byte id of a contract address, `None` for any other address type.
-fn contract_hash_of(env: &Env, address: &Address) -> Option<[u8; 32]> {
+pub(crate) fn contract_hash_of(env: &Env, address: &Address) -> Option<[u8; 32]> {
     let ScVal::Address(sc_address) =
         soroban_sdk::TryFromVal::try_from_val(env, &address.to_val()).ok()?
     else {
@@ -412,8 +421,12 @@ fn contract_hash_of(env: &Env, address: &Address) -> Option<[u8; 32]> {
     contract_hash(&sc_address)
 }
 
+fn xdr_bytes(value: &ScVal) -> Vec<u8> {
+    value.to_xdr(Limits::none()).unwrap_or_default()
+}
+
 /// Render an XDR value as a stable, readable string.
-fn render(value: &ScVal) -> String {
+pub(crate) fn render(value: &ScVal) -> String {
     match value {
         ScVal::LedgerKeyContractInstance => "instance".to_string(),
         ScVal::Void => "void".to_string(),
