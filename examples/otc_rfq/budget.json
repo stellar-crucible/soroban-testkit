@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "cases": {
+    "fill_quote": {
+      "cpu_insns": 592276,
+      "mem_bytes": 100729
+    },
+    "refund": {
+      "cpu_insns": 262374,
+      "mem_bytes": 42237
+    },
+    "submit_quote": {
+      "cpu_insns": 698820,
+      "mem_bytes": 45833
+    }
+  }
+}
