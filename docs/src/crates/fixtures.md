@@ -1553,3 +1553,69 @@ assert_eq!(dex.quote_out(&token_a, 1_000), Err(MockDexError::LiquidityDryUp));
 ```
 
 Enable `.with_token_settlement(true)` and pass `SacFixture` addresses to `token_a` / `token_b` when tests require real SEP-41 token transfers alongside constant-product accounting. Inspect `dex.swap_history()`, `dex.cumulative_slippage_bps()`, and `dex.cumulative_price_impact_bps()` after multi-swap workflows.
+
+## Actor pools and seeded schedules (`ActorPool`, `DeterministicScheduler`)
+
+Protocol bugs tend to need many users acting in an order nobody planned.
+`ActorPool` creates named cohorts of addresses and keeps an address book;
+`DeterministicScheduler` draws a multi-round schedule from one 64-bit seed and
+runs it, moving the ledger between rounds and checking invariants after each.
+
+```rust
+use soroban_testkit_fixtures::{ActorPool, DeterministicScheduler, TestContext};
+
+let ctx = TestContext::new();
+let usdc = ctx.env.register_stellar_asset_contract_v2(ctx.admin.clone()).address();
+let pool = ActorPool::new(&ctx.env)
+    .with_funded_role("lp", 10, &usdc, 1_000_000)
+    .with_funded_role("trader", 20, &usdc, 10_000);
+
+let report = DeterministicScheduler::new(0x5EED)
+    .rounds(50)
+    .actions_per_round(20)
+    .with_actions(&["swap", "add_liquidity", "remove_liquidity"])
+    .time_step(5, 3_600)   // seconds after each round
+    .ledger_step(1, 720)   // ledgers after each round
+    .with_invariant("k never decreases", |env, round| check_k(env, round))
+    .run(&ctx.env, &pool, |step| {
+        let amount = step.random_amount(1, 5_000);
+        match step.action {
+            "swap" => amm.try_swap(&step.actor.address, &amount).map(|_| ()).map_err(|e| format!("{e:?}")),
+            _ => Ok(()),
+        }
+    });
+report.assert_ok();
+```
+
+**The pool.** `with_role(name, count)` adds `count` generated addresses labelled
+`name#0`, `name#1`, …; `role(name)`, `members(name)` and `actor(name, i)` look
+them up, `label_of(&address)` turns an address back into its label for readable
+assertion messages, and `register_users(&mut ctx)` appends them to
+`ctx.users`. `fund_role`, `fund_all` and `with_funded_role` mint through
+`StellarAssetClient`, so the token must be a Stellar Asset Contract and auths
+must be mocked; every funding call is listed by `funding()`.
+
+**Determinism.** `plan(&pool)` draws the whole schedule before anything runs:
+each step's actor (uniformly from every role, or from `with_roles(&[..])`) and
+action name, and each round's clock and sequence step. `run` executes that
+plan, so whether an action succeeds never changes what is picked later. Each
+step also gets its own generator, `step.random_u64()`, `random_range`,
+`random_amount` and `counterparty(role)`, seeded from the seed, round and step.
+The same seed therefore replays the same actors, actions, order, amounts and
+ledger steps, and `report.trace()` gives one line per step to diff two runs.
+
+**Outcomes.** An action returns `Err(reason)` for a rejection the protocol is
+allowed to make; it is counted in that round's `RoundMetrics::rejected` and
+the schedule continues. A panic inside an action, or an invariant returning
+`Err`, stops the run. `ScheduleReport::failure` says where, and its message
+ends with the replay instruction, for example
+`invariant `k never decreases` failed after round 17: ... (replay with DeterministicScheduler::new(0x5eed))`.
+`assert_ok()` panics with that message.
+
+| `RoundMetrics` field | Meaning |
+| --- | --- |
+| `round`, `timestamp`, `sequence` | which round, and the ledger clock while it ran |
+| `actions`, `succeeded`, `rejected` | how many steps ran and how they ended |
+| `per_role`, `per_action` | step counts per role and per action name |
+| `rejections` | `label action: reason` for every rejected step |
+| `step` | the clock and sequence step taken after the round |

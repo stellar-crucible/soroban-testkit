@@ -1,5 +1,6 @@
 extern crate self as soroban_testkit_fixtures;
 
+pub mod actor_pool;
 pub mod adversarial;
 pub mod archival;
 pub mod archival_restore;
@@ -35,6 +36,10 @@ mod ttl_tests;
 pub mod twap_oracle;
 pub mod upgrade;
 
+pub use actor_pool::{
+    ActionStep, Actor, ActorPool, DeterministicScheduler, FailureKind, FundingRecord, RoundMetrics,
+    RoundStep, ScheduleFailure, SchedulePlan, ScheduleReport, ScheduledAction,
+};
 pub use branching::BranchingContext;
 pub use builder::TestContextBuilder;
 pub use checkpoint::ContextCheckpoint;
