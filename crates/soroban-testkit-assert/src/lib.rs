@@ -3,6 +3,7 @@ pub mod auth_tree;
 pub mod balance;
 pub mod budget;
 pub mod budget_diff;
+pub mod chain;
 pub mod contract_error;
 pub mod events;
 pub mod invocation;
@@ -25,6 +26,7 @@ pub use balance::{
 pub use budget_diff::{
     measure_invocation_budget, BudgetDiffMatcher, BudgetDiffReport, BudgetDiffViolation,
 };
+pub use chain::{AssertChain, ChainReport, ChainStep};
 pub use contract_error::{
     check_contract_error, check_host_error, check_panic_error_code, HostErrorExpectation,
     IntoPanicExpectation, PanicErrorExpectation, ReceivedError, TryCallResult,
@@ -39,7 +41,7 @@ pub use snapshot::{
     default_env, snapshot_dir, snapshot_json, snapshot_json_with_options, snapshot_path,
     SnapshotOptions,
 };
-pub use storage::{StorageQuotaMatcher, TierInspection, TierQuota};
+pub use storage::{StorageQuotaMatcher, StorageTier, TierInspection, TierQuota};
 pub use token_conservation::{
     resolve_fee_credits, FeeClaim, FeeSettlement, IntoFeeClaim, InvocationConservation,
     TokenConservationReport, TokenConservationTracker,
