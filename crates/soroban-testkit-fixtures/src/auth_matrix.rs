@@ -8,6 +8,8 @@
 
 use std::fmt;
 
+#[cfg(test)]
+use soroban_sdk::String as SorobanString;
 use soroban_sdk::{contract, contracterror, contractimpl, Address, Env};
 
 /// The four conventional roles used by the runner.
