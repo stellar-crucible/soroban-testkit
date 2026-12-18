@@ -4,7 +4,7 @@ A reusable test context inspired by Foundry's `setUp()`: one place to build the 
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-fixtures</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">lib · builder · mock · deterministic_deployer · migration · upgrade · event_indexer · gas_exhaustion · congestion · eviction · protocol_registry · failure_injector · ledger_seed · archival_restore · twap_oracle · adversarial</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">lib · builder · mock · deterministic_deployer · migration · upgrade · event_indexer · event_timeline · gas_exhaustion · congestion · eviction · protocol_registry · failure_injector · sac · mock_dex · ledger_seed · archival_restore · twap_oracle · adversarial</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Default</span><span class="tk-spec__value">mock_all_auths on</span></div>
 </div>
 
@@ -1461,3 +1461,95 @@ use soroban_testkit_fixtures::{PauseMatrixHarness, PausableContract, PausableCon
 ## Storage pressure fixture (`StoragePressureFixture`)
 
 `StoragePressureFixture` seeds entries calibrated to 1 KiB, 16 KiB, 48 KiB, 63 KiB and 64 KiB+ XDR targets, measures read/write CPU and memory overhead, and reports entries above a configured safe ceiling.
+
+## Stellar Asset Contract (SAC) fixture suite
+
+`SacFixture`, `SacFixtureBuilder`, and `SacRegistry` wrap real SEP-41 Stellar Asset Contracts on `Env` with configurable admin, decimals, initial funded accounts, clawback, trustline freeze/unfreeze, and balance snapshots:
+
+```rust
+use soroban_testkit_fixtures::{SacFixture, TestContextBuilder};
+
+let ctx = TestContextBuilder::new().with_users(2).build();
+let alice = ctx.user(0).clone();
+let bob = ctx.user(1).clone();
+
+let mut registry = ctx.sac_registry();
+registry.register_asset("USDC", 6, &[(alice.clone(), 50_000), (bob.clone(), 0)]);
+registry.register_asset("XLM", 7, &[(alice.clone(), 100_000), (bob.clone(), 25_000)]);
+registry.register_asset("EURC", 6, &[(bob.clone(), 10_000), (alice.clone(), 0)]);
+
+let usdc = registry.asset("USDC");
+let guard = usdc.balance_delta_guard();
+let verifier = usdc.conservation_verifier();
+
+usdc.transfer(&alice, &bob, 15_000);
+guard.assert_delta(&alice, -15_000);
+guard.assert_delta(&bob, 15_000);
+verifier.assert_conserved();
+```
+
+Admin and trustline helpers:
+
+| Method | Action |
+|--------|--------|
+| `mint(&to, amount)` / `burn(&from, amount)` | Mint or burn tokens |
+| `clawback(&from, amount)` | Admin clawback from a holder |
+| `set_authorized(&acct, bool)` / `freeze(&acct)` / `unfreeze(&acct)` | Toggle trustline authorization (frozen accounts reject transfers) |
+| `approve(&from, &spender, amount, exp)` / `transfer_from(...)` | Allowance flows |
+| `snapshot()` / `registry.snapshot_all()` | Capture all tracked holder balances in one call |
+| `balance_delta_guard()` / `conservation_verifier()` | Integrate with `BalanceDeltaGuard` and `ConservationVerifier` |
+
+## Multi-contract event timeline pretty-printer
+
+`AddressBook` and `EventTimelinePrinter` turn raw `env.events().all()` output into chronological ASCII and Markdown tables with human-readable aliases (`Pool`, `Vault`, `Alice`, `Liquidator`) substituted into the emitting contract column, topics, and decoded payloads:
+
+```rust
+use soroban_testkit_fixtures::{AddressBook, EventTimelinePrinter};
+
+let mut book = AddressBook::new();
+book.register("Pool", &pool_id)
+    .register("Vault", &vault_id)
+    .register("Alice", &alice);
+
+let mut printer = EventTimelinePrinter::new(&env).with_address_book(book);
+pool_client.route_deposit(&vault_id, &alice, &5_000);
+printer.record_invocation();
+
+println!("{}", printer.render_ascii());
+println!("{}", printer.render_markdown());
+```
+
+Filter diagnostics before rendering with `.filter_contract("Vault")`, `.filter_topic("liquidate")`, or `.filter_invocation_window(0, 1)`. Any address not registered in `AddressBook` falls back to an abbreviated strkey (`XXXX..YYYY`).
+
+## Mock DEX router & liquidity pool fixture
+
+`MockDexFixture` deploys `MockDexContract` — a constant-product (`x * y = k`) AMM pool with configurable fee basis points, initial reserves, slippage protection, runtime reserve shocks, liquidity dry-up injection, and swap/slippage history tracking:
+
+```rust
+use soroban_testkit_fixtures::{MockDexError, MockDexFixture, TestContextBuilder};
+
+let ctx = TestContextBuilder::new().with_users(1).build();
+let mut dex = MockDexFixture::builder(&ctx.env)
+    .initial_reserves(1_000_000, 1_000_000)
+    .fee_bps(30)
+    .build();
+
+let token_a = dex.token_a().clone();
+let quoted = dex.quote_out(&token_a, 10_000).unwrap();
+let out = dex.swap_exact_in(ctx.user(0), &token_a, 10_000, quoted).unwrap();
+assert_eq!(out, quoted);
+assert_eq!(dex.swap_count(), 1);
+
+// Simulate a reserve shock to test slippage protection
+dex.set_reserves(1_000_000, 200_000);
+assert_eq!(
+    dex.swap_exact_in(ctx.user(0), &token_a, 50_000, 40_000),
+    Err(MockDexError::SlippageExceeded)
+);
+
+// Inject liquidity dry-up
+dex.set_liquidity_dry_up(true);
+assert_eq!(dex.quote_out(&token_a, 1_000), Err(MockDexError::LiquidityDryUp));
+```
+
+Enable `.with_token_settlement(true)` and pass `SacFixture` addresses to `token_a` / `token_b` when tests require real SEP-41 token transfers alongside constant-product accounting. Inspect `dex.swap_history()`, `dex.cumulative_slippage_bps()`, and `dex.cumulative_price_impact_bps()` after multi-swap workflows.
