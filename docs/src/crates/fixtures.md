@@ -1345,3 +1345,23 @@ Arguments arrive encoded as `Val`s in declaration order; `mock::arg::<T>(env, ar
 **Why the interface is declared.** A Soroban host resolves an invocation to an exported function symbol before any contract code runs, and no entry point receives the function name as a value. The SDK therefore cannot expose a contract whose exported functions are decided at runtime. `#[mock_contract]` generates a real contract at compile time and dispatches *inside* it, which keeps the address usable by typed clients, including from the contract under test.
 
 Mocks live in a thread-local registry keyed by contract address, which suits `#[test]` functions; they are not shared between threads.
+
+## Pause / emergency circuit-breaker matrix (`PauseMatrixHarness`)
+
+`PauseMatrixHarness` registers actions that must stop while a contract is paused, actions that must stay open (emergency exits and views), and the pause/unpause triggers. `run()` walks active -> paused -> unpaused and reports leaks (blocked actions that still succeed) and overblocked actions.
+
+```rust
+use soroban_testkit_fixtures::{PauseMatrixHarness, PausableContract, PausableContractClient};
+```
+
+## Deterministic signature bundles (`SignatureBundleFixture`)
+
+`SignatureBundleFixture::deterministic(ed25519, secp256k1)` derives stable Ed25519 and Secp256k1 signer cohorts, signs domain-separated payloads, and exposes `BytesN` conversion helpers. Tamper helpers (`corrupt_signature`, `malleate_s`, `swap_*_signer`, `duplicate_*_signer`, `truncate_*_quorum`) produce negative-test bundles.
+
+## Declarative table runner (`TableTestRunner` / `TestCaseSpec`)
+
+`TableTestRunner::from_json` loads test rows with `name`, `setup_state`, `caller`, `args`, `expect_ok`, `expect_err_code` and `max_cpu`. Every row runs in its own `TestContext`; failures are collected in a `TableTestReport` instead of aborting, and `filter_prefix` limits execution to matching names.
+
+## Storage pressure fixture (`StoragePressureFixture`)
+
+`StoragePressureFixture` seeds entries calibrated to 1 KiB, 16 KiB, 48 KiB, 63 KiB and 64 KiB+ XDR targets, measures read/write CPU and memory overhead, and reports entries above a configured safe ceiling.
