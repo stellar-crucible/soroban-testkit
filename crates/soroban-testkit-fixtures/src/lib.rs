@@ -12,17 +12,21 @@ pub mod congestion;
 pub mod consensus;
 pub mod crypto;
 pub mod deterministic_deployer;
+pub mod epoch_stepper;
 pub mod event_indexer;
 pub mod event_timeline;
 pub mod eviction;
+pub mod factory_fixture;
 pub mod failure_injector;
 pub mod gas_exhaustion;
 pub mod ledger_seed;
 pub mod migration;
 pub mod mock;
 pub mod mock_dex;
+pub mod mock_flash_borrower;
 pub mod mock_gauge;
 pub mod mock_relayer;
+pub mod mock_timelock;
 pub mod mock_yield_strategy;
 pub mod oracle;
 pub mod profiles;
@@ -62,10 +66,18 @@ pub use deterministic_deployer::{DeterministicDeployer, SaltHierarchy};
 
 pub use migration::{MigrationError, MigrationRecord, MigrationRunner};
 pub use mock::{MockContract, MockContractBuilder, MockContractType};
+pub use mock_flash_borrower::{
+    BorrowerMode, CallbackRecord, FlashLoanError, FlashToken, FlashTokenClient, MockFlashBorrower,
+    MockFlashBorrowerContract, MockFlashBorrowerContractClient, MockFlashLender,
+    MockFlashLenderClient,
+};
 pub use mock_gauge::{GaugeError, GaugeSnapshot, MockGauge, MockGaugeClient, MockGaugeFixture};
 pub use mock_relayer::{
     Attestation, BridgeError, MerkleTreeFixture, MockBridgeReceiver, MockBridgeReceiverClient,
     MockRelayerFixture, RelayBatch, RelayPacket, RelayedMessage, ValidatorSignature,
+};
+pub use mock_timelock::{
+    MockTimelock, MockTimelockClient, Proposal, ProposalStatus, TimelockError, TimelockFixture,
 };
 pub use mock_yield_strategy::{
     MockYieldStrategy, MockYieldStrategyClient, MockYieldStrategyFixture, StrategyAccounting,
@@ -123,11 +135,13 @@ use soroban_sdk::{Address, Env, IntoVal, TryFromVal as _, Val};
 pub use soroban_testkit_core::ttl::{RentThresholds, TtlExtension, TtlInspector, TtlStatus};
 use soroban_testkit_core::StorageTier;
 
+pub use epoch_stepper::{EpochStepper, DEFAULT_EPOCH_SECONDS_PER_LEDGER};
 pub use event_indexer::{
     EventIdentity, EventIndexerEmulator, EventIndexerError, EventPage, EventQuery, IndexedEvent,
 };
 pub use event_timeline::{AddressBook, EventTimelinePrinter, TimelineEntry, TimelineFilter};
 pub use eviction::StateEvictionSimulator;
+pub use factory_fixture::{ProtocolSuite, ProtocolSuiteBuilder, SuiteError, SuiteSnapshot};
 pub use gas_exhaustion::{
     ExecutionBudget, ExecutionReport, ExecutionStatus, ExhaustedResource, GasExhaustionHarness,
 };
