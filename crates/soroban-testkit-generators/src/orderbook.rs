@@ -210,7 +210,7 @@ pub fn order_book_event_stream(len: usize) -> impl Strategy<Value = Vec<OrderBoo
                         quantity,
                     });
                 }
-                OrderBookEvent::Cancel { id } => {
+                OrderBookEvent::Cancel { id: _ } => {
                     if let Some(valid) = placed.last().copied() {
                         out.push(OrderBookEvent::Cancel { id: valid });
                     } else {
@@ -261,7 +261,7 @@ pub fn match_market_order(book: &OrderBookSnapshot, buy: bool, quantity: u128) -
     if buy {
         levels.sort_by_key(|order| order.price);
     } else {
-        levels.sort_by(|a, b| b.price.cmp(&a.price));
+        levels.sort_by_key(|a| std::cmp::Reverse(a.price));
     }
     let mut remaining = quantity;
     let mut notional = 0u128;

@@ -83,7 +83,7 @@ pub fn voter_weight_distribution(voters: usize) -> impl Strategy<Value = WeightD
             let weights: Vec<VoterWeight> = (0..n)
                 .map(|index| VoterWeight {
                     voter: index as u32,
-                    weight: if index % 2 == 0 { half } else { half },
+                    weight: half,
                 })
                 .collect();
             let total = weights.iter().map(|w| w.weight).sum();
