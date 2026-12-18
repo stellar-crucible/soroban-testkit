@@ -5,6 +5,8 @@ pub mod types;
 pub mod arbitrary;
 
 #[cfg(feature = "proptest")]
+pub mod amm_math;
+#[cfg(feature = "proptest")]
 pub mod auction;
 #[cfg(feature = "proptest")]
 pub mod authorization;
@@ -42,6 +44,7 @@ pub mod multisig;
 pub mod orderbook;
 #[cfg(feature = "proptest")]
 pub mod payload_fuzz;
+pub mod sep41_allowance;
 #[cfg(feature = "proptest")]
 pub mod state_machine;
 #[cfg(feature = "proptest")]
@@ -65,6 +68,12 @@ pub mod vesting;
 #[cfg(feature = "proptest")]
 pub mod xdr;
 
+#[cfg(feature = "proptest")]
+pub use amm_math::{
+    asymmetric_pool_reserves, constant_product_out, pool_reserves, sqrt_price_x64,
+    swap_hop_sequence, tick_range, PoolReserves, SwapHop, TickRange, MAX_SQRT_RATIO, MAX_TICK,
+    MIN_SQRT_RATIO, MIN_TICK,
+};
 #[cfg(feature = "proptest")]
 pub use auction::{
     allocate, batch_bid_book, bid_commitment, clearing_price, dutch_auction_params,
@@ -149,6 +158,11 @@ pub use orderbook::{
 #[cfg(feature = "proptest")]
 pub use payload_fuzz::{
     adversarial_string, bounded_bytes, delimiter_injection_string, domain_label_string, uri_string,
+};
+#[cfg(feature = "proptest")]
+pub use sep41_allowance::{
+    allowance_action_sequence, allowance_grant, boundary_expiring_allowance, AllowanceAction,
+    AllowanceGrant, BOUNDARY_AMOUNTS, BOUNDARY_OFFSETS,
 };
 #[cfg(feature = "proptest")]
 pub use state_machine::{prop_state_machine_test, SorobanStateMachine, SorobanStateMachineRunner};

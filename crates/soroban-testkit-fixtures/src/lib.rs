@@ -21,6 +21,7 @@ pub mod ledger_seed;
 pub mod migration;
 pub mod mock;
 pub mod mock_dex;
+pub mod mock_gauge;
 pub mod mock_relayer;
 pub mod mock_yield_strategy;
 pub mod oracle;
@@ -61,6 +62,7 @@ pub use deterministic_deployer::{DeterministicDeployer, SaltHierarchy};
 
 pub use migration::{MigrationError, MigrationRecord, MigrationRunner};
 pub use mock::{MockContract, MockContractBuilder, MockContractType};
+pub use mock_gauge::{GaugeError, GaugeSnapshot, MockGauge, MockGaugeClient, MockGaugeFixture};
 pub use mock_relayer::{
     Attestation, BridgeError, MerkleTreeFixture, MockBridgeReceiver, MockBridgeReceiverClient,
     MockRelayerFixture, RelayBatch, RelayPacket, RelayedMessage, ValidatorSignature,
@@ -96,7 +98,7 @@ pub use sig_bundle::{
     swap_ed25519_signer, swap_secp256k1_signer, truncate_ed25519_quorum, truncate_secp256k1_quorum,
     Ed25519SignatureEntry, Secp256k1SignatureEntry, SignatureBundleFixture,
 };
-pub use soroban_testkit_fixtures_macros::mock_contract;
+pub use soroban_testkit_fixtures_macros::{mock_contract, testkit_fixture};
 pub use storage_compaction::{StorageCompactionReport, StorageCompactor};
 pub use storage_pressure::{
     CalibratedEntry, CeilingBreach, PressureLevel, PressureMeasurement, PressureReport,
@@ -1024,5 +1026,25 @@ mod tests {
             .chain(ctx.users.iter())
             .map(ScAddress::from)
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod fixture_macro_tests {
+    use crate::testkit_fixture;
+    use crate::NetworkProfile;
+
+    #[testkit_fixture(users = 4, ledger = 1000, profile = "testnet")]
+    fn parameterized_fixture_injects_configured_context() {
+        assert_eq!(ctx.users.len(), 4);
+        assert_eq!(ctx.sequence(), 1000);
+        assert_eq!(ctx.network_profile, NetworkProfile::Testnet);
+    }
+
+    #[testkit_fixture]
+    fn default_fixture_injects_local_context() {
+        assert_eq!(ctx.users.len(), 1);
+        assert_eq!(ctx.sequence(), 0);
+        assert_eq!(ctx.network_profile, NetworkProfile::Local);
     }
 }

@@ -1442,6 +1442,14 @@ Arguments arrive encoded as `Val`s in declaration order; `mock::arg::<T>(env, ar
 
 Mocks live in a thread-local registry keyed by contract address, which suits `#[test]` functions; they are not shared between threads.
 
+## Declarative fixture attribute (`#[testkit_fixture]`)
+
+`#[testkit_fixture(users = 4, ledger = 1000, profile = "testnet")]` injects a configured `ctx: TestContext` into a test function and adds `#[test]` when missing. Supported keys are `users`, `ledger` and `profile` (`local`, `testnet`, `mainnet`); unknown keys or invalid profiles fail at compile time with span diagnostics.
+
+## Liquidity-mining gauge fixture (`MockGaugeFixture`)
+
+`MockGaugeFixture` wraps `MockGauge` with multi-reward-token streams, `set_reward_rate`, `set_gauge_weight`, `fund`, `deplete_rewards`, staking/withdrawals, `claimable`, `claim`, and `snapshot`/`assert_conservation` helpers verifying `claimed + remaining == funded`.
+
 ## Pause / emergency circuit-breaker matrix (`PauseMatrixHarness`)
 
 `PauseMatrixHarness` registers actions that must stop while a contract is paused, actions that must stay open (emergency exits and views), and the pause/unpause triggers. `run()` walks active -> paused -> unpaused and reports leaks (blocked actions that still succeed) and overblocked actions.
