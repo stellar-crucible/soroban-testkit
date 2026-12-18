@@ -205,7 +205,7 @@ pub fn tampered_merkle_proof(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use proptest::strategy::{Strategy as _, ValueTree as _};
+    use proptest::strategy::ValueTree as _;
     use proptest::test_runner::TestRunner;
 
     #[test]
