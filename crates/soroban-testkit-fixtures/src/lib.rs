@@ -24,6 +24,7 @@ pub mod oracle;
 pub mod profiles;
 pub mod protocol_registry;
 pub mod reentrancy;
+pub mod sac;
 pub mod sig_bundle;
 pub mod storage_compaction;
 pub mod storage_pressure;
