@@ -1139,10 +1139,12 @@ fn decode_hex(hex: &str) -> Result<Vec<u8>, String> {
     }
     let bytes = hex.as_bytes();
     let mut out = Vec::with_capacity(bytes.len() / 2);
-    for pair in bytes.chunks_exact(2) {
-        let hi = hex_nibble(pair[0])?;
-        let lo = hex_nibble(pair[1])?;
+    let mut i = 0;
+    while i < bytes.len() {
+        let hi = hex_nibble(bytes[i])?;
+        let lo = hex_nibble(bytes[i + 1])?;
         out.push((hi << 4) | lo);
+        i += 2;
     }
     Ok(out)
 }
