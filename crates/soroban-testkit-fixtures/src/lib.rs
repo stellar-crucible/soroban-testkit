@@ -1,9 +1,11 @@
 extern crate self as soroban_testkit_fixtures;
 
+pub mod ab_harness;
 pub mod actor_pool;
 pub mod adversarial;
 pub mod archival;
 pub mod archival_restore;
+pub mod auth_matrix;
 pub mod branching;
 pub mod builder;
 pub mod checkpoint;
@@ -16,6 +18,7 @@ pub mod event_indexer;
 pub mod event_timeline;
 pub mod eviction;
 pub mod failure_injector;
+pub mod fault_proxy;
 pub mod gas_exhaustion;
 pub mod ledger_seed;
 pub mod migration;
@@ -38,10 +41,19 @@ pub mod topology;
 mod ttl_tests;
 pub mod twap_oracle;
 pub mod upgrade;
+pub mod weird_tokens;
 
+pub use ab_harness::{
+    AbBudget, AbComparisonHarness, AbComparisonReport, AbStepOutcome, EquivalenceMode, Side,
+    StepObservation,
+};
 pub use actor_pool::{
     ActionStep, Actor, ActorPool, DeterministicScheduler, FailureKind, FundingRecord, RoundMetrics,
     RoundStep, ScheduleFailure, SchedulePlan, ScheduleReport, ScheduledAction,
+};
+pub use auth_matrix::{
+    AuthMatrixError, AuthMatrixReport, AuthMatrixRunner, MatrixCell, MatrixEntry, Role,
+    RoleGatedContract, RoleGatedContractClient,
 };
 pub use branching::BranchingContext;
 pub use builder::TestContextBuilder;
@@ -115,6 +127,16 @@ pub use upgrade::{
 };
 
 pub use failure_injector::{failure_point, FailureInjector, InjectedFailure};
+pub use fault_proxy::{
+    CallRecord, InterceptingProxy, InterceptingProxyClient, InterceptingProxyFixture, ProxyError,
+    ProxyTarget, ProxyTargetClient,
+};
+pub use weird_tokens::{
+    run_weird_token_compatibility_matrix, CappedApprovalToken, CappedApprovalTokenClient,
+    CompatibilityReport, CompatibilityRow, FeeOnTransferToken, FeeOnTransferTokenClient,
+    RebasingToken, RebasingTokenClient, RevertOnZeroToken, RevertOnZeroTokenClient,
+    WeirdTokenError, WeirdTokenSuite,
+};
 
 use soroban_env_host::HostError;
 use soroban_sdk::testutils::{Address as _, Ledger as _};
