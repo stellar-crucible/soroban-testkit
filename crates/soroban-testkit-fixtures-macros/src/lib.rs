@@ -224,12 +224,14 @@ fn parse_fixture_args(tokens: proc_macro2::TokenStream) -> Result<FixtureArgs, s
                     ))
                 }
             },
-            _ => return Err(syn::Error::new(
-                name_value.path.span(),
-                format!(
+            _ => {
+                return Err(syn::Error::new(
+                    name_value.path.span(),
+                    format!(
                     "testkit_fixture: unknown parameter `{key}`; expected users, ledger or profile"
                 ),
-            )),
+                ))
+            }
         }
     }
     Ok(args)
