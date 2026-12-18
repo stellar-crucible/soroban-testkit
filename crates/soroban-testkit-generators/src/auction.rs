@@ -193,7 +193,7 @@ pub fn sealed_bid_commit_reveal() -> impl Strategy<Value = SealedBidCommitReveal
             };
             let commitment = bid_commitment(&salt, &bid);
             let mut revealed_salt = salt;
-            let mut revealed_bid = bid;
+            let revealed_bid = bid;
             if !reveal_matches {
                 revealed_salt[0] ^= 0x01;
             }
@@ -214,7 +214,7 @@ pub fn clearing_price(book: &BidBook) -> u128 {
         return 0;
     }
     let mut bids = book.bids.clone();
-    bids.sort_by(|a, b| b.price.cmp(&a.price));
+    bids.sort_by_key(|a| std::cmp::Reverse(a.price));
     let mut demand = 0u128;
     let mut marginal = 0u128;
     for bid in &bids {

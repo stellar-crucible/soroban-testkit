@@ -86,7 +86,7 @@ pub fn build_merkle_proof(leaves: &[[u8; 32]], leaf_index: usize) -> Vec<[u8; 32
             let last = *level.last().unwrap();
             level.push(last);
         }
-        let sibling = if index % 2 == 0 {
+        let sibling = if index.is_multiple_of(2) {
             level[index + 1]
         } else {
             level[index - 1]
@@ -112,7 +112,7 @@ pub fn verify_merkle_proof(
     let mut current = *leaf;
     let mut index = leaf_index;
     for sibling in proof {
-        current = if index % 2 == 0 {
+        current = if index.is_multiple_of(2) {
             hash_pair(&current, sibling)
         } else {
             hash_pair(sibling, &current)
