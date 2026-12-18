@@ -5,7 +5,7 @@
 //! multi-staker proportional accrual, zero-staker idle periods, late-funded
 //! top-ups, reward depletion, and conservation snapshots.
 
-use soroban_sdk::testutils::{Address as _, Ledger as _};
+use soroban_sdk::testutils::Address as _;
 use soroban_sdk::{
     contract, contracterror, contractimpl, symbol_short, Address, Env, Map, Symbol, Vec,
 };
@@ -436,7 +436,7 @@ impl MockGaugeFixture {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use soroban_sdk::testutils::Address as _;
+    use soroban_sdk::testutils::Ledger as _;
 
     #[test]
     fn multi_staker_proportional_accrual_and_conservation() {

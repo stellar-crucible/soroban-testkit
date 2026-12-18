@@ -110,7 +110,7 @@ pub fn allowance_action_sequence(len: usize) -> impl Strategy<Value = Vec<Allowa
 #[cfg(test)]
 mod tests {
     use super::*;
-    use proptest::strategy::{Strategy as _, ValueTree as _};
+    use proptest::strategy::ValueTree as _;
     use proptest::test_runner::TestRunner;
     use soroban_sdk::testutils::{Address as _, Ledger as _};
     use soroban_sdk::{contract, contracterror, contractimpl, symbol_short, Address, Env};

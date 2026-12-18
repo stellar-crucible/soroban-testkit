@@ -37,11 +37,7 @@ impl PoolReserves {
         } else {
             (self.reserve_b, self.reserve_a)
         };
-        if low == 0 {
-            u128::MAX
-        } else {
-            high / low
-        }
+        high.checked_div(low).unwrap_or(u128::MAX)
     }
 }
 
@@ -194,7 +190,7 @@ mod tests {
         let mut runner = TestRunner::deterministic();
         for _ in 0..20 {
             let price = sqrt_price_x64().new_tree(&mut runner).unwrap().current();
-            assert!(price >= MIN_SQRT_RATIO && price <= MAX_SQRT_RATIO);
+            assert!((MIN_SQRT_RATIO..=MAX_SQRT_RATIO).contains(&price));
         }
     }
 
