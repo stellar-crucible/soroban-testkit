@@ -6,6 +6,10 @@ members = [
     "crates/soroban-testkit-fixtures",
     "crates/soroban-testkit-generators",
     "examples/counter",
+    "examples/royalty_splitter",
+    "examples/p2p_bonds",
+    "examples/smart_account",
+    "examples/invoice_factoring",
 ]
 
 [workspace.package]

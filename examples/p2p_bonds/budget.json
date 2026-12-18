@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "cases": {
+    "repay_bond": {
+      "cpu_insns": 614564,
+      "mem_bytes": 94570
+    }
+  }
+}
