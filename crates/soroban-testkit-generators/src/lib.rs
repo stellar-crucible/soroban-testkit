@@ -66,6 +66,8 @@ pub mod tuples;
 #[cfg(feature = "proptest")]
 pub mod vesting;
 #[cfg(feature = "proptest")]
+pub mod weighted_fsm;
+#[cfg(feature = "proptest")]
 pub mod xdr;
 
 #[cfg(feature = "proptest")]
@@ -210,6 +212,10 @@ pub use types::{AddressBytes, AddressType};
 pub use vesting::{
     claim_timestamp_sequence, claimable_amount, revocation_breakdown, revocation_scenario,
     vested_amount, vesting_schedule, RevocationScenario, VestingSchedule,
+};
+#[cfg(feature = "proptest")]
+pub use weighted_fsm::{
+    TransitionCoverage, WeightedFsmReport, WeightedFsmRunner, WeightedRng, WeightedTransitionTable,
 };
 #[cfg(feature = "proptest")]
 pub use xdr::{

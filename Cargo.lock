@@ -2197,18 +2197,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "soroban-testkit-example-htlc-swap"
-version = "0.5.0"
-dependencies = [
- "proptest",
- "soroban-sdk",
- "soroban-testkit-assert",
- "soroban-testkit-core",
- "soroban-testkit-fixtures",
- "soroban-testkit-generators",
-]
-
-[[package]]
 name = "soroban-testkit-example-lending"
 version = "0.5.0"
 dependencies = [
@@ -2269,7 +2257,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "soroban-testkit-example-orderbook"
+name = "soroban-testkit-example-options-vault"
 version = "0.5.0"
 dependencies = [
  "proptest",
@@ -2281,7 +2269,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "soroban-testkit-example-otc-rfq"
+name = "soroban-testkit-example-orderbook"
 version = "0.5.0"
 dependencies = [
  "proptest",
@@ -2306,6 +2294,30 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-revolving-credit"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-soulbound"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-stableswap"
 version = "0.5.0"
 dependencies = [
  "proptest",
