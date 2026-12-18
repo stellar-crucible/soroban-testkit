@@ -10,42 +10,41 @@ use crate::strategies::{sc_address, token_amount};
 
 /// Generates a single synthetic `ContractEvent` with 1-4 topics and i128 data.
 ///
-/// Topics are selected from a fixed set of common topic symbols.
+/// Topics are selected from a fixed set using proptest::sample::select.
 /// Data is an i128 value drawn from the token amount range.
 #[cfg(feature = "proptest")]
 pub fn synthetic_event_spec() -> impl Strategy<Value = ContractEvent> {
     // Generate number of topics: 1 to 4
     let num_topics = any::<u32>().prop_map(|n| ((n % 4) + 1) as usize);
 
-    // Use fixed topic symbols that the XDR parser accepts
-    let topic_transfer = ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("transfer").expect("valid symbol"));
-    let topic_approval = ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("approval").expect("valid symbol"));
-    let topic_swap = ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("swap").expect("valid symbol"));
-    let topic_mint = ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("mint").expect("valid symbol"));
-
-    // Build topics vector based on count using proptest::sample::select
+    // Use fixed topic symbols via proptest::sample::select with static tuples
     let topics = prop::sample::select(&[
-        (1u32, vec![topic_transfer.clone()]),
+        (1u32, {
+            // Return a tuple of one ScVal::Symbol
+            (
+                ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("transfer").expect("valid symbol")),
+            )
+        }),
         (2u32, {
-            vec![
-                topic_transfer.clone(),
-                topic_approval.clone(),
-            ]
+            (
+                ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("transfer").expect("valid symbol")),
+                ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("approval").expect("valid symbol")),
+            )
         }),
         (3u32, {
-            vec![
-                topic_transfer.clone(),
-                topic_approval.clone(),
-                topic_swap.clone(),
-            ]
+            (
+                ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("transfer").expect("valid symbol")),
+                ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("approval").expect("valid symbol")),
+                ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("swap").expect("valid symbol")),
+            )
         }),
         (4u32, {
-            vec![
-                topic_transfer.clone(),
-                topic_approval.clone(),
-                topic_swap.clone(),
-                topic_mint.clone(),
-            ]
+            (
+                ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("transfer").expect("valid symbol")),
+                ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("approval").expect("valid symbol")),
+                ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("swap").expect("valid symbol")),
+                ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("mint").expect("valid symbol")),
+            )
         }),
     ]);
 
@@ -54,7 +53,9 @@ pub fn synthetic_event_spec() -> impl Strategy<Value = ContractEvent> {
         topics,
     )
         .prop_map(|(num_topics, topics)| {
-            let topics_xdr = VecM::try_from(topics).expect("topics fit XDR bounds");
+            // topics is a tuple, extract the vector
+            let topics_vec: Vec<ScVal> = topics.0 .1 .clone().into_iter().collect();
+            let topics_xdr = VecM::try_from(topics_vec).expect("topics fit XDR bounds");
             // Data: i128 value using token_amount range
             let data = token_amount();
 
@@ -76,28 +77,26 @@ pub fn synthetic_event_spec() -> impl Strategy<Value = ContractEvent> {
 pub fn correlated_event_stream(len: usize) -> impl Strategy<Value = Vec<ContractEvent>> {
     let len = len.max(1);
 
-    // Generate events: each event has topics and i128 data
-    // Use proptest::sample::select with static values to avoid 'static lifetime issues
+    // Generate events using static selection - each item is (topics_vec, data)
     prop::collection::vec(
         prop::sample::select(&[
-            // (topic_count, topics_vector, data)
+            // (1 topic, data)
             (
-                1u32,
                 vec![
                     ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("transfer").expect("valid symbol")),
                 ],
                 token_amount(),
             ),
+            // (2 topics, data)
             (
-                2u32,
                 vec![
                     ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("transfer").expect("valid symbol")),
                     ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("approval").expect("valid symbol")),
                 ],
                 token_amount(),
             ),
+            // (3 topics, data)
             (
-                3u32,
                 vec![
                     ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("transfer").expect("valid symbol")),
                     ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("approval").expect("valid symbol")),
@@ -105,8 +104,8 @@ pub fn correlated_event_stream(len: usize) -> impl Strategy<Value = Vec<Contract
                 ],
                 token_amount(),
             ),
+            // (4 topics, data)
             (
-                4u32,
                 vec![
                     ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("transfer").expect("valid symbol")),
                     ScVal::Symbol(soroban_sdk::xdr::ScSymbol::new("approval").expect("valid symbol")),
@@ -120,7 +119,7 @@ pub fn correlated_event_stream(len: usize) -> impl Strategy<Value = Vec<Contract
     )
         .prop_map(|events| {
             let mut result = Vec::with_capacity(len);
-            for (_topic_count, topics, data) in events {
+            for (topics, data) in events {
                 // Derive contract ID - use fixed zero hash
                 let contract_id = soroban_sdk::xdr::ContractId(soroban_sdk::xdr::Hash([0u8; 32]));
 
@@ -210,7 +209,7 @@ pub fn interleaved_multi_contract_events(
         .collect();
 
     (
-        // Contract count
+        // Contract count - use any but it won't be used meaningfully
         any::<usize>(),
         // Events
         prop::collection::vec(
