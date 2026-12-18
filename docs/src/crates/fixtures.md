@@ -1345,3 +1345,19 @@ Arguments arrive encoded as `Val`s in declaration order; `mock::arg::<T>(env, ar
 **Why the interface is declared.** A Soroban host resolves an invocation to an exported function symbol before any contract code runs, and no entry point receives the function name as a value. The SDK therefore cannot expose a contract whose exported functions are decided at runtime. `#[mock_contract]` generates a real contract at compile time and dispatches *inside* it, which keeps the address usable by typed clients, including from the contract under test.
 
 Mocks live in a thread-local registry keyed by contract address, which suits `#[test]` functions; they are not shared between threads.
+
+## Contract factory and protocol suite (`ProtocolSuiteBuilder`)
+
+`ProtocolSuiteBuilder` registers named blueprints, labelled instances with dependencies, ordered post-deploy init hooks and reset hooks. `build()` validates duplicate names and unresolved dependencies before deploying, then returns a `ProtocolSuite` with `address(label)`, `snapshot()`, `restore()` and `reset()`.
+
+## Epoch stepper (`EpochStepper`)
+
+`EpochStepper` advances ledger timestamp and sequence together, supports deterministic clock jitter, `advance_epochs`, `advance_to_epoch`, `advance_to_epoch_boundary_minus` / `_plus`, and per-epoch hook callbacks.
+
+## Governance timelock fixture (`TimelockFixture`)
+
+`TimelockFixture` wraps `MockTimelock` with configurable minimum delay, grace period, proposer set and guardian veto address. Helpers cover `queue`, `try_execute_early`, `advance_and_execute`, `cancel` and proposal status tracking (`Queued`, `Executed`, `Expired`, `Cancelled`).
+
+## Flash-loan borrower harness (`MockFlashBorrower`)
+
+`MockFlashBorrower::register(ctx, mode)` deploys a SEP-41 token, a reentrancy-guarded lender and a borrower configured as `HonestRepay`, `ShortRepay { shortfall }`, `NoRepay`, `ReentrantCallback` or `PanicInCallback`. `callback_record()` exposes the received principal, fee, token and callback count.

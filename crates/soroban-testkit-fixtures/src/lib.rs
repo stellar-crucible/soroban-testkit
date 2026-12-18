@@ -8,12 +8,16 @@ pub mod congestion;
 pub mod consensus;
 pub mod crypto;
 pub mod deterministic_deployer;
+pub mod epoch_stepper;
 pub mod event_indexer;
 pub mod eviction;
+pub mod factory_fixture;
 pub mod failure_injector;
 pub mod gas_exhaustion;
 pub mod migration;
 pub mod mock;
+pub mod mock_flash_borrower;
+pub mod mock_timelock;
 pub mod oracle;
 pub mod profiles;
 pub mod protocol_registry;
@@ -39,6 +43,14 @@ pub use deterministic_deployer::{DeterministicDeployer, SaltHierarchy};
 
 pub use migration::{MigrationError, MigrationRecord, MigrationRunner};
 pub use mock::{MockContract, MockContractBuilder, MockContractType};
+pub use mock_flash_borrower::{
+    BorrowerMode, CallbackRecord, FlashLoanError, FlashToken, FlashTokenClient, MockFlashBorrower,
+    MockFlashBorrowerContract, MockFlashBorrowerContractClient, MockFlashLender,
+    MockFlashLenderClient,
+};
+pub use mock_timelock::{
+    MockTimelock, MockTimelockClient, Proposal, ProposalStatus, TimelockError, TimelockFixture,
+};
 pub use oracle::{
     AssetPrice, MockPriceOracle, MockPriceOracleClient, OracleError, OracleHarness, Sep40Asset,
     Sep40PriceData,
@@ -68,10 +80,12 @@ use soroban_sdk::{Address, Env, IntoVal, TryFromVal as _, Val};
 pub use soroban_testkit_core::ttl::{RentThresholds, TtlExtension, TtlInspector, TtlStatus};
 use soroban_testkit_core::StorageTier;
 
+pub use epoch_stepper::{EpochStepper, DEFAULT_EPOCH_SECONDS_PER_LEDGER};
 pub use event_indexer::{
     EventIdentity, EventIndexerEmulator, EventIndexerError, EventPage, EventQuery, IndexedEvent,
 };
 pub use eviction::StateEvictionSimulator;
+pub use factory_fixture::{ProtocolSuite, ProtocolSuiteBuilder, SuiteError, SuiteSnapshot};
 pub use gas_exhaustion::{
     ExecutionBudget, ExecutionReport, ExecutionStatus, ExhaustedResource, GasExhaustionHarness,
 };
