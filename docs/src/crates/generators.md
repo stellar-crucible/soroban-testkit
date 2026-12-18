@@ -1332,3 +1332,11 @@ fn transfer_args() -> impl Strategy<Value = (i128, i128)> {
 ## Auction strategies (`auction`)
 
 `dutch_auction_params()`, `batch_bid_book(max_bids)`, `tied_price_bid_book()` and `sealed_bid_commit_reveal()` cover undersubscribed, exact-fill, oversubscribed, all-below-reserve and tied-price books, plus SHA-256 commit-reveal pairs with mismatching reveal mutations.
+
+## SEP-41 allowance lifecycle strategies (`sep41_allowance`)
+
+`allowance_grant(current_ledger)`, `boundary_expiring_allowance(current_ledger)` and `allowance_action_sequence(len)` generate valid, zeroed, boundary-expiring and expired allowance transitions over `Approve`, `TransferFrom`, `BurnFrom` and `AdvanceLedger`. Sequences shrink to minimal 2-step counterexamples.
+
+## AMM math strategies (`amm_math`)
+
+`pool_reserves()`, `asymmetric_pool_reserves()`, `tick_range(tick_spacing)`, `sqrt_price_x64()` and `swap_hop_sequence(max_hops)` generate balanced and extreme reserve pairs, spacing-aligned tick ranges, canonical sqrt prices and multi-hop swap routes with dust-input weighting.

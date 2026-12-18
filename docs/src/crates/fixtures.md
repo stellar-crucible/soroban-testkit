@@ -1457,6 +1457,13 @@ Mocks live in a thread-local registry keyed by contract address, which suits `#[
 ## Flash-loan borrower harness (`MockFlashBorrower`)
 
 `MockFlashBorrower::register(ctx, mode)` deploys a SEP-41 token, a reentrancy-guarded lender and a borrower configured as `HonestRepay`, `ShortRepay { shortfall }`, `NoRepay`, `ReentrantCallback` or `PanicInCallback`. `callback_record()` exposes the received principal, fee, token and callback count.
+## Declarative fixture attribute (`#[testkit_fixture]`)
+
+`#[testkit_fixture(users = 4, ledger = 1000, profile = "testnet")]` injects a configured `ctx: TestContext` into a test function and adds `#[test]` when missing. Supported keys are `users`, `ledger` and `profile` (`local`, `testnet`, `mainnet`); unknown keys or invalid profiles fail at compile time with span diagnostics.
+
+## Liquidity-mining gauge fixture (`MockGaugeFixture`)
+
+`MockGaugeFixture` wraps `MockGauge` with multi-reward-token streams, `set_reward_rate`, `set_gauge_weight`, `fund`, `deplete_rewards`, staking/withdrawals, `claimable`, `claim`, and `snapshot`/`assert_conservation` helpers verifying `claimed + remaining == funded`.
 
 ## Pause / emergency circuit-breaker matrix (`PauseMatrixHarness`)
 
