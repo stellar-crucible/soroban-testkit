@@ -1300,3 +1300,19 @@ fn transfer_args() -> impl Strategy<Value = (i128, i128)> {
     <p class="tk-card__body"><a href="https://github.com/stellar-crucible/soroban-testkit/issues/16">#16</a> adds <code>Arbitrary</code> implementations behind an <code>arbitrary</code> flag, for the fuzzers that drive inputs through that crate instead of proptest — <span class="tk-badge tk-badge--brand">Medium 150 pts</span>. Until it lands there is no such flag.</p>
   </div>
 </div>
+
+## Vesting schedule strategies (`vesting`)
+
+`vesting_schedule()`, `claim_timestamp_sequence(schedule)` and `revocation_scenario()` generate ordered `start <= cliff <= end` schedules with boundary-weighted claim times, dust and billion-token grants, and revocation scenarios proving `claimed + remaining_unvested + revoked == total_grant`.
+
+## Ledger footprint strategies (`footprint_gen`)
+
+`ledger_key_spec()`, `footprint_spec(max_entries)`, `conflicting_footprint_pair()` and `oversized_footprint_spec()` model Instance, Persistent, Temporary and ContractCode keys with disjoint valid read/write sets and intentional conflict pairs.
+
+## Merkle proof strategies (`merkle`)
+
+`merkle_claim_case(max_leaves)` generates valid SHA-256 inclusion proofs across leaf counts 1, 2, 3, 5, 7, 16 and 33; `tampered_merkle_proof(valid_case)` applies `FlipBit`, `SwapSiblings`, `Truncate`, `Extend` or `WrongLeaf` mutations. `verify_merkle_proof` is the reference verifier.
+
+## Auction strategies (`auction`)
+
+`dutch_auction_params()`, `batch_bid_book(max_bids)`, `tied_price_bid_book()` and `sealed_bid_commit_reveal()` cover undersubscribed, exact-fill, oversubscribed, all-below-reserve and tied-price books, plus SHA-256 commit-reveal pairs with mismatching reveal mutations.

@@ -5,6 +5,8 @@ pub mod types;
 pub mod arbitrary;
 
 #[cfg(feature = "proptest")]
+pub mod auction;
+#[cfg(feature = "proptest")]
 pub mod authorization;
 #[cfg(feature = "proptest")]
 pub mod contract_struct;
@@ -20,6 +22,10 @@ pub mod errors;
 pub mod executables;
 #[cfg(feature = "proptest")]
 pub mod financial;
+#[cfg(feature = "proptest")]
+pub mod footprint_gen;
+#[cfg(feature = "proptest")]
+pub mod merkle;
 #[cfg(feature = "proptest")]
 pub mod multisig;
 #[cfg(feature = "proptest")]
@@ -39,8 +45,16 @@ pub mod ttl;
 #[cfg(feature = "proptest")]
 pub mod tuples;
 #[cfg(feature = "proptest")]
+pub mod vesting;
+#[cfg(feature = "proptest")]
 pub mod xdr;
 
+#[cfg(feature = "proptest")]
+pub use auction::{
+    allocate, batch_bid_book, bid_commitment, clearing_price, dutch_auction_params,
+    sealed_bid_commit_reveal, tied_price_bid_book, AuctionRegime, Bid, BidBook, DutchAuctionParams,
+    SealedBidCommitReveal,
+};
 #[cfg(feature = "proptest")]
 pub use authorization::{address_with_nonce, authorization_credential, sequential_nonces};
 #[cfg(feature = "proptest")]
@@ -69,6 +83,16 @@ pub use executables::{contract_executable, contract_executable_wasm_hash, deploy
 pub use financial::{
     basis_points, exchange_rate_ratio, extreme_stroop_amount, priced_stroop_amount, split_fee,
     stroop_amount, stroop_boundaries, MAX_BASIS_POINTS, MAX_TOKEN_SUPPLY, STROOPS_PER_UNIT,
+};
+#[cfg(feature = "proptest")]
+pub use footprint_gen::{
+    conflicting_footprint_pair, footprint_spec, ledger_key_spec, oversized_footprint_spec,
+    FootprintSpec, KeyTier, LedgerKeySpec,
+};
+#[cfg(feature = "proptest")]
+pub use merkle::{
+    build_merkle_proof, build_merkle_root, merkle_claim_case, tampered_merkle_proof,
+    verify_merkle_proof, MerkleClaimCase, MerkleMutation, TamperedMerkleProof, MERKLE_LEAF_COUNTS,
 };
 #[cfg(feature = "proptest")]
 pub use multisig::{multisig_policy, MultisigPolicy, Signer};
@@ -110,6 +134,11 @@ pub use tuples::{
     byte_array, byte_array_32, byte_array_64, soroban_tuple_2, soroban_tuple_3, ByteArrayStrategy,
 };
 pub use types::{AddressBytes, AddressType};
+#[cfg(feature = "proptest")]
+pub use vesting::{
+    claim_timestamp_sequence, claimable_amount, revocation_breakdown, revocation_scenario,
+    vested_amount, vesting_schedule, RevocationScenario, VestingSchedule,
+};
 #[cfg(feature = "proptest")]
 pub use xdr::{
     xdr_bytes, xdr_map, xdr_string, xdr_symbol, xdr_val, xdr_value, xdr_vec, XdrBounds, XdrValue,
