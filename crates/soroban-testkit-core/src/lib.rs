@@ -1,6 +1,7 @@
 pub mod bench_stats;
 pub mod budget;
 pub mod budget_report;
+pub mod call_tree_export;
 pub mod compatibility;
 pub mod conservation;
 pub mod coverage;
@@ -31,6 +32,7 @@ pub use bench_stats::{
     StatisticalComparison, WelchTest,
 };
 pub use budget_report::{BudgetComparison, DiffStatus, FunctionBudgetDiff};
+pub use call_tree_export::{CallTreeExporter, CallTreeNode, DEFAULT_HOT_THRESHOLD_PERCENT};
 pub use compatibility::{
     CompatibilityAuditor, CompatibilityGrade, CompatibilityScorecard, DeprecationItem,
     DeprecationSeverity, DEFAULT_TARGET_PROTOCOL,

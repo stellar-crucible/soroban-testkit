@@ -5,12 +5,12 @@ WASM analysis and host execution profiling — the primitives the rest of Testki
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-core</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · wasm · profiler · reentrancy · conservation · error_coverage</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · wasm · profiler · reentrancy · conservation · error_coverage · bench_stats · call_tree_export</span></div>
 Budget tracking, error decoding, storage inspection and contract dependency graphs — the primitives the rest of Testkit is built on.
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-core</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · diagnostic_event · instruction_profiler · error · storage · dependency · footprint · reentrancy · conservation · bench_stats</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · diagnostic_event · instruction_profiler · error · storage · dependency · footprint · reentrancy · conservation</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Dependencies</span><span class="tk-spec__value">soroban-sdk · soroban-env-host · serde · serde_json</span></div>
 </div>
 
@@ -94,6 +94,7 @@ dynamically growing vector or map.
 | `ErrorCoverageReport`, `VariantCoverage`, `UndeclaredError` | The matrix as serialisable data |
 | `StatisticalBudgetReport`, `BudgetDistribution`, `MetricStats` | Min, mean, percentiles, max and variance of CPU and memory over many samples, as Markdown and JSON |
 | `StatisticalComparison`, `PercentileShift`, `WelchTest` | A run against a baseline distribution, flagging `p95`/`p99` growth |
+| `CallTreeExporter`, `CallTreeNode` | A `CallTracer` tree with self and cumulative cost per frame and hot frames marked, as Mermaid, DOT, folded stacks or JSON |
 | `TtlInspector` | Live TTL of a storage entry in any tier, read without triggering eviction or auto-restore, with the ledger's rent thresholds |
 | `TtlStatus`, `RentThresholds` | `Live` / `Expired` (temporary) / `Archived` (persistent, instance), and the ledger's min/max TTL parameters |
 | `TtlExtension` | An entry's TTL before and after a call, checked against the host's `extend_ttl` rules |
@@ -1282,3 +1283,28 @@ maximum. Variance and standard deviation use `n - 1`. A regression is `p95` or
 `p99`, CPU or memory, growing by more than the tolerance (default `0`). The
 comparison also reports Welch's t statistic for the shift in the mean, for
 reading only: it does not decide the verdict.
+
+## Call tree export (`CallTreeExporter`)
+
+Turns a [`CallTracer`](#api-at-a-glance) trace into diagrams for a pull request
+or architecture document, with each frame's own cost separated from that of its
+sub-calls:
+
+```rust,ignore
+use soroban_testkit_core::CallTracer;
+
+let trace = CallTracer::capture(&env, || router.swap(&user, &100))
+    .with_label(&router_id, "router")
+    .with_label(&pool_id, "pool");
+let export = trace.exporter().with_hot_threshold_percent(30.0);
+
+export.to_mermaid();       // flowchart TD
+export.to_dot();           // Graphviz digraph
+export.to_folded_stacks(); // input for flamegraph.pl or inferno
+export.to_json_string();   // the whole tree
+```
+
+Self costs add up exactly to the root's cumulative cost, for CPU and memory. A
+frame is **hot** when its self CPU exceeds the threshold share of its root
+(default 30%). Contract labels are escaped for Mermaid and DOT; folded stacks
+replace `;` with `:` because it separates frames there.
