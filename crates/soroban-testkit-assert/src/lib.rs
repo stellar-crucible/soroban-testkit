@@ -1,12 +1,16 @@
 pub mod auth;
+pub mod auth_args;
 pub mod auth_tree;
 pub mod balance;
 pub mod budget;
 pub mod budget_diff;
 pub mod chain;
 pub mod contract_error;
+pub mod err_variant;
+pub mod event_multiset;
 pub mod events;
 pub mod invocation;
+pub mod math;
 pub mod panic_msg;
 pub mod payload;
 pub mod regex_matcher;
@@ -18,6 +22,7 @@ pub use auth::{
     assert_auth_invoker_distinct_internal, AuthArgs, AuthMatcher, AuthStrictMatcher,
     AuthSubInvocationMatcher, AuthSubTree, AuthSubTreeMatcher, SubInvocations,
 };
+pub use auth_args::{ArgMatcher, AuthArgsMatcher, SubInvocationArgsExpectation};
 pub use auth_tree::AuthTreeMockBuilder;
 pub use balance::{
     assert_balance_conserved_internal, AccountBalanceEntry, BalanceConservationReport,
@@ -31,7 +36,10 @@ pub use contract_error::{
     check_contract_error, check_host_error, check_panic_error_code, HostErrorExpectation,
     IntoPanicExpectation, PanicErrorExpectation, ReceivedError, TryCallResult,
 };
+pub use err_variant::{check_err_invoke, check_err_one_of, check_err_variant};
+pub use event_multiset::{EventMultisetMatcher, EventMultisetSource, EventPattern};
 pub use events::{EventCountBound, EventMatcher, EventSource};
+pub use math::{check_approx_abs, check_approx_bps, check_ratio_wad, check_ratio_within};
 pub use panic_msg::{
     check_panic_msg, CapturedPanic, MatchMode, PanicMsgFailure, PanicOrigin, PanicPattern,
 };
