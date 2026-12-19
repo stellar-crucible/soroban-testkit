@@ -8,8 +8,8 @@ pub mod budget_ratio;
 pub mod chain;
 pub mod contract_error;
 pub mod err_variant;
-pub mod event_multiset;
 pub mod event_correlation;
+pub mod event_multiset;
 pub mod events;
 pub mod invocation;
 pub mod math;
@@ -42,10 +42,10 @@ pub use contract_error::{
     IntoPanicExpectation, PanicErrorExpectation, ReceivedError, TryCallResult,
 };
 pub use err_variant::{check_err_invoke, check_err_one_of, check_err_variant};
-pub use event_multiset::{EventMultisetMatcher, EventMultisetSource, EventPattern};
 pub use event_correlation::{
     CorrelatedEvent, CorrelationArity, EventCorrelationMatcher, EventCorrelationReport,
 };
+pub use event_multiset::{EventMultisetMatcher, EventMultisetSource, EventPattern};
 pub use events::{EventCountBound, EventMatcher, EventSource};
 pub use math::{check_approx_abs, check_approx_bps, check_ratio_wad, check_ratio_within};
 pub use panic_msg::{
