@@ -4,7 +4,7 @@ Fluent matchers for contract events, authorizations and storage, so assertions r
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-assert</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">events · invocation · auth · balance · balance_delta · storage · budget_diff · budget · chain · panic_msg · snapshot · xdr_size</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">events · event_multiset · event_correlation · invocation · auth · auth_args · err_variant · math · balance · balance_delta · storage · storage_namespace · budget_diff · budget_ratio · budget · ttl · chain · panic_msg · snapshot · xdr_size</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Style</span><span class="tk-spec__value">chainable builder</span></div>
 </div>
 
@@ -59,6 +59,13 @@ Fluent matchers for contract events, authorizations and storage, so assertions r
 | `assert_budget_diff_within!(..)` | Asserts relative gas savings between baseline and optimized closures with side-by-side failure diff table |
 | `assert_snapshot_matches!(name, value, env)` | Serializes contract state, events or return values to canonical JSON and compares with a committed snapshot |
 | `SnapshotOptions::new()` | Exact comparison by default; opt into address normalization and recursive field removal |
+| `assert_approx_eq_bps!(observed, expected, bps)` | Observed value is within a tolerance in basis points of expected |
+| `assert_approx_eq_abs!(observed, expected, tolerance)` | Observed value is within an absolute tolerance of expected |
+| `assert_ratio_within!(..)` | Rational or WAD-scaled ratio is within a basis-point tolerance |
+| `assert_err_variant!(call, Error::Variant)` | `try_*` call failed with an exact contract error variant or `InvokeError` |
+| `assert_err_one_of!(call, [Error::A, Error::B])` | `try_*` call failed with any allowed contract error variant |
+| `assert_event_order_independent!(env, [..])` | Events match expected patterns as an unordered multiset |
+| `assert_auth_args_match!(env, {..})` | `require_auth_for_args` arguments satisfy positional matchers |
 | `AssertChain::new(&env)` | Composable fluent builder aggregating event, auth, budget, storage-tier, and balance-delta checks into one report |
 
 ## Event matching
@@ -1678,4 +1685,189 @@ assert_entry_size_under!(&env, &contract_id, &key, 64);
 
 `check_entry_size_under(&env, &contract, key, max_bytes)` and `entry_xdr_size(&env, &contract, &scval_key)` expose the same lookup without panicking.
 
+## Fixed-point math assertions
 
+DeFi tests often tolerate a few basis points of rounding from integer divisions. These macros use overflow-safe `i128`/`u128` arithmetic and handle zero expected values without division by zero:
+
+```rust
+use soroban_testkit_assert::{
+    assert_approx_eq_abs, assert_approx_eq_bps, assert_ratio_within,
+};
+
+// Observed amount is within 5 bps of expected.
+assert_approx_eq_bps!(9_995i128, 10_000i128, 5);
+
+// Directional check: observed must be <= expected and within 5 bps.
+assert_approx_eq_bps!(9_999i128, 10_000i128, 5, favors_protocol);
+
+// Absolute tolerance.
+assert_approx_eq_abs!(1_050i128, 1_000i128, 50);
+
+// Two WAD-scaled ratios within 10 bps.
+assert_ratio_within!(999_000_000_000_000_000i128, 1_000_000_000_000_000_000i128, 10);
+
+// Rational ratios compared by cross-multiplication.
+assert_ratio_within!(1i128, 3i128, 333_333i128, 1_000_000i128, 1);
+```
+
+Named forms (`observed:`, `expected:`, `bps:`, `tolerance:`) are also accepted. On failure the message prints observed, expected, absolute difference, and signed basis-point deviation. Extreme values such as `i128::MAX / 2` and `i128::MIN` never overflow.
+
+## Typed error variant assertions
+
+`assert_err_variant!` flattens the nested `try_*` result shape and reports four mismatch modes distinctly: unexpected `Ok(value)`, wrong contract error variant, conversion error, and host/invoke error. Use `assert_err_one_of!` when several variants are acceptable:
+
+```rust
+use soroban_sdk::InvokeError;
+use soroban_testkit_assert::{assert_err_one_of, assert_err_variant};
+
+assert_err_variant!(client.try_transfer(&from, &to, &amount), TokenError::InsufficientBalance);
+assert_err_variant!(client.try_transfer(&from, &to, &amount), InvokeError::Contract(7));
+assert_err_one_of!(
+    client.try_transfer(&from, &to, &amount),
+    [TokenError::InsufficientBalance, TokenError::Unauthorized]
+);
+```
+
+`check_err_variant` and `check_err_one_of` return `Result<(), String>` for tests that inspect the diagnostic without panicking.
+
+## Order-independent event matching
+
+`assert_event_order_independent!` treats events as a multiset: any permutation passes, duplicate patterns require the same number of observed events, and missing or surplus events fail with unmatched expectations and extra events printed side by side. Use `from = contract_id` to scope the observed set:
+
+```rust
+use soroban_testkit_assert::assert_event_order_independent;
+
+assert_event_order_independent!(env, [
+    { topic: "Fee" },
+    { topic: "Transfer" },
+    { topic: "Transfer", data: |data| data.deserialize::<u32>() == Some(200) },
+]);
+
+assert_event_order_independent!(log, from = token_id, [
+    { topic: "Transfer" },
+    { topic: "Fee" },
+]);
+```
+
+Patterns accept `topic`, optional `contract`, optional `data` predicate, and optional `label`. The `EventMultisetMatcher` builder exposes the same matching programmatically.
+
+## Authorization argument matchers
+
+`assert_auth_args_match!` validates recorded `Env::auths()` argument vectors position-by-position. Use `_` or `any` for wildcards, literals for exact values, `1..=100` or `in_range(min, max)` for ranges, `non_zero` for a non-zero numeric value, and `predicate(|value| ..)` or `|value| ..` for custom predicates:
+
+```rust
+use soroban_testkit_assert::assert_auth_args_match;
+
+assert_auth_args_match!(env, {
+    function: "transfer",
+    args: [_, exact(1_000i128), 1..=100, non_zero],
+});
+
+// Validate nested sub-invocation arguments alongside root arguments.
+assert_auth_args_match!(env, {
+    function: "route",
+    args: [_, non_zero],
+    sub_invocations: [
+        { function: "transfer", args: [exact(500i128)] },
+    ],
+});
+```
+
+Add `recursive: true` to search nested invocations as well as root authorizations. Failures print index-by-index diagnostics with the observed argument type, expected matcher, observed value, and `match`/`MISMATCH` status. The `ArgMatcher` enum and `AuthArgsMatcher` builder are available for programmatic use.
+
+
+
+## Storage TTL assertions (`assert_ttl_extended!`, `assert_ttl_at_least!`)
+
+`TtlMatcher` inspects instance, persistent, and temporary entries against a minimum remaining TTL, a minimum live-until ledger, or a minimum extension delta from a prior snapshot. Failed checks print a table with contract, key, tier, before-TTL, after-TTL, and the expected threshold.
+
+```rust
+use soroban_testkit_assert::{assert_ttl_at_least, assert_ttl_extended, TtlMatcher};
+
+assert_ttl_at_least!(env, contract, instance, min_ttl: 100);
+assert_ttl_at_least!(env, contract, persistent("balance"), min_live_until: 5_000);
+
+let before = TtlMatcher::new(&env, &contract)
+    .persistent("balance")
+    .snapshot();
+client.bump(&100);
+assert_ttl_extended!(before, env, contract, min_delta: 100);
+```
+
+`check_ttl_extended(env, contract, &before, min_delta)` returns `Result<(), TtlAssertionFailure>` without panicking. `TtlMatcher::check()` provides the same non-panicking path for `min_ttl` and `min_live_until` thresholds. Missing, expired, and archived entries are reported as `TtlFailureKind::MissingOrExpired`.
+
+## Storage namespace and orphan assertions (`assert_storage_keys_match_prefix!`, `assert_no_orphan_keys!`)
+
+`StorageNamespaceMatcher` scans all live keys (or chosen tiers) and verifies that every key matches an allowed namespace prefix or enum variant. `assert_no_orphan_keys!` proves that after a cleanup or close action no key still references the closed entity ID. Failure tables include the tier, rendered key, raw XDR debug rendering, and value.
+
+```rust
+use soroban_testkit_assert::{
+    assert_no_orphan_keys, assert_storage_keys_match_prefix, StorageTier,
+};
+
+assert_storage_keys_match_prefix!(env, contract, ["user", "vault", "order"]);
+assert_storage_keys_match_prefix!(env, contract, ["user"], StorageTier::Persistent);
+
+client.close_account(&42);
+assert_no_orphan_keys!(env, contract, "42");
+```
+
+Non-panicking equivalents are `check_storage_keys_match_prefix` and `check_no_orphan_keys` (plus `check_no_orphan_keys_in` for one tier); both return `Result<(), StorageNamespaceFailure>`.
+
+## Cross-contract event correlation (`assert_events_correlated!`)
+
+`EventCorrelationMatcher` pairs a parent event stream with a child event stream by a payload field name or a custom predicate. It checks 1-to-1 or 1-to-many arity and optional causal ordering (parent before child). Failures print unmatched parent events, orphaned child events, out-of-order pairs, and arity violations.
+
+```rust
+use soroban_testkit_assert::{assert_events_correlated, EventCorrelationMatcher};
+
+assert_events_correlated!(
+    env,
+    parent = "SwapInitiated",
+    child = "Transfer",
+    field = "order_id",
+    one_to_one,
+    strict
+);
+
+assert_events_correlated!(
+    env,
+    parent = "SwapInitiated",
+    child = "Transfer",
+    pred = |p, c| p.field("user").map(|f| f.raw().clone())
+        == c.field("user").map(|f| f.raw().clone())
+);
+
+let matcher = EventCorrelationMatcher::new(&env)
+    .parent_topic("SwapInitiated")
+    .child_topic("Transfer")
+    .correlate_by_field("amount")
+    .one_to_many()
+    .strict_order(true);
+matcher.assert_correlated();
+```
+
+## Budget proportionality across batch sizes (`assert_budget_ratio!`)
+
+`BudgetRatioMatcher` compares a baseline single-unit `BudgetSnapshot` against a batch snapshot of size `N`. It asserts `batch_cost <= baseline_cost * max_factor`, or a per-item amortised ceiling, for both CPU and memory. Zero-cost baselines are handled without `NaN` or infinity. Failure diagnostics show baseline, batch, observed multiplier, per-item cost, and the configured ceiling.
+
+```rust
+use soroban_testkit_assert::{assert_budget_ratio, BudgetRatioMatcher};
+
+assert_budget_ratio!(
+    baseline = &base,
+    batch = &batch,
+    batch_size = 10,
+    max_factor = 4.0,
+);
+
+assert_budget_ratio!(
+    env,
+    baseline: || client.claim_one(&user),
+    batch: || client.claim_many(&user, &10),
+    batch_size = 10,
+    max_factor = 4.0,
+);
+```
+
+The same comparison is available programmatically through `BudgetRatioMatcher::new(10).max_factor(4.0).assert_within(&base, &batch)`.
