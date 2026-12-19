@@ -1442,6 +1442,22 @@ Arguments arrive encoded as `Val`s in declaration order; `mock::arg::<T>(env, ar
 
 Mocks live in a thread-local registry keyed by contract address, which suits `#[test]` functions; they are not shared between threads.
 
+## Contract factory and protocol suite (`ProtocolSuiteBuilder`)
+
+`ProtocolSuiteBuilder` registers named blueprints, labelled instances with dependencies, ordered post-deploy init hooks and reset hooks. `build()` validates duplicate names and unresolved dependencies before deploying, then returns a `ProtocolSuite` with `address(label)`, `snapshot()`, `restore()` and `reset()`.
+
+## Epoch stepper (`EpochStepper`)
+
+`EpochStepper` advances ledger timestamp and sequence together, supports deterministic clock jitter, `advance_epochs`, `advance_to_epoch`, `advance_to_epoch_boundary_minus` / `_plus`, and per-epoch hook callbacks.
+
+## Governance timelock fixture (`TimelockFixture`)
+
+`TimelockFixture` wraps `MockTimelock` with configurable minimum delay, grace period, proposer set and guardian veto address. Helpers cover `queue`, `try_execute_early`, `advance_and_execute`, `cancel` and proposal status tracking (`Queued`, `Executed`, `Expired`, `Cancelled`).
+
+## Flash-loan borrower harness (`MockFlashBorrower`)
+
+`MockFlashBorrower::register(ctx, mode)` deploys a SEP-41 token, a reentrancy-guarded lender and a borrower configured as `HonestRepay`, `ShortRepay { shortfall }`, `NoRepay`, `ReentrantCallback` or `PanicInCallback`. `callback_record()` exposes the received principal, fee, token and callback count.
+
 ## Auth-policy test matrix (`AuthMatrixRunner`)
 
 `AuthMatrixRunner` registers roles (`Admin`, `Guardian`, `User`, `Attacker`) and actions with their exact authorized role sets, runs every action x role pair, and renders a Markdown RBAC matrix with `✅ Allowed`, `🛑 Blocked` and `❌ LEAK` cells.
