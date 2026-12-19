@@ -397,8 +397,8 @@ mod tests {
         let entry = fixture.seed_entry(9, LEDGER_ENTRY_CEILING_BYTES + 512);
         assert!(entry.exceeds_ceiling());
         assert!(!entry.stored);
-        assert!(!fixture
+        assert!(fixture
             .check_ceiling(&[(9, entry.actual_xdr_bytes)])
-            .is_ok());
+            .is_err());
     }
 }
