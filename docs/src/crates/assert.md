@@ -4,7 +4,7 @@ Fluent matchers for contract events, authorizations and storage, so assertions r
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-assert</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">events · event_multiset · invocation · auth · auth_args · err_variant · math · balance · storage · budget_diff · budget · chain · panic_msg · snapshot</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">events · event_multiset · event_correlation · invocation · auth · auth_args · err_variant · math · balance · storage · storage_namespace · budget_diff · budget_ratio · budget · ttl · chain · panic_msg · snapshot</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Style</span><span class="tk-spec__value">chainable builder</span></div>
 </div>
 
@@ -1689,3 +1689,98 @@ assert_auth_args_match!(env, {
 Add `recursive: true` to search nested invocations as well as root authorizations. Failures print index-by-index diagnostics with the observed argument type, expected matcher, observed value, and `match`/`MISMATCH` status. The `ArgMatcher` enum and `AuthArgsMatcher` builder are available for programmatic use.
 
 
+
+## Storage TTL assertions (`assert_ttl_extended!`, `assert_ttl_at_least!`)
+
+`TtlMatcher` inspects instance, persistent, and temporary entries against a minimum remaining TTL, a minimum live-until ledger, or a minimum extension delta from a prior snapshot. Failed checks print a table with contract, key, tier, before-TTL, after-TTL, and the expected threshold.
+
+```rust
+use soroban_testkit_assert::{assert_ttl_at_least, assert_ttl_extended, TtlMatcher};
+
+assert_ttl_at_least!(env, contract, instance, min_ttl: 100);
+assert_ttl_at_least!(env, contract, persistent("balance"), min_live_until: 5_000);
+
+let before = TtlMatcher::new(&env, &contract)
+    .persistent("balance")
+    .snapshot();
+client.bump(&100);
+assert_ttl_extended!(before, env, contract, min_delta: 100);
+```
+
+`check_ttl_extended(env, contract, &before, min_delta)` returns `Result<(), TtlAssertionFailure>` without panicking. `TtlMatcher::check()` provides the same non-panicking path for `min_ttl` and `min_live_until` thresholds. Missing, expired, and archived entries are reported as `TtlFailureKind::MissingOrExpired`.
+
+## Storage namespace and orphan assertions (`assert_storage_keys_match_prefix!`, `assert_no_orphan_keys!`)
+
+`StorageNamespaceMatcher` scans all live keys (or chosen tiers) and verifies that every key matches an allowed namespace prefix or enum variant. `assert_no_orphan_keys!` proves that after a cleanup or close action no key still references the closed entity ID. Failure tables include the tier, rendered key, raw XDR debug rendering, and value.
+
+```rust
+use soroban_testkit_assert::{
+    assert_no_orphan_keys, assert_storage_keys_match_prefix, StorageTier,
+};
+
+assert_storage_keys_match_prefix!(env, contract, ["user", "vault", "order"]);
+assert_storage_keys_match_prefix!(env, contract, ["user"], StorageTier::Persistent);
+
+client.close_account(&42);
+assert_no_orphan_keys!(env, contract, "42");
+```
+
+Non-panicking equivalents are `check_storage_keys_match_prefix` and `check_no_orphan_keys` (plus `check_no_orphan_keys_in` for one tier); both return `Result<(), StorageNamespaceFailure>`.
+
+## Cross-contract event correlation (`assert_events_correlated!`)
+
+`EventCorrelationMatcher` pairs a parent event stream with a child event stream by a payload field name or a custom predicate. It checks 1-to-1 or 1-to-many arity and optional causal ordering (parent before child). Failures print unmatched parent events, orphaned child events, out-of-order pairs, and arity violations.
+
+```rust
+use soroban_testkit_assert::{assert_events_correlated, EventCorrelationMatcher};
+
+assert_events_correlated!(
+    env,
+    parent = "SwapInitiated",
+    child = "Transfer",
+    field = "order_id",
+    one_to_one,
+    strict
+);
+
+assert_events_correlated!(
+    env,
+    parent = "SwapInitiated",
+    child = "Transfer",
+    pred = |p, c| p.field("user").map(|f| f.raw().clone())
+        == c.field("user").map(|f| f.raw().clone())
+);
+
+let matcher = EventCorrelationMatcher::new(&env)
+    .parent_topic("SwapInitiated")
+    .child_topic("Transfer")
+    .correlate_by_field("amount")
+    .one_to_many()
+    .strict_order(true);
+matcher.assert_correlated();
+```
+
+## Budget proportionality across batch sizes (`assert_budget_ratio!`)
+
+`BudgetRatioMatcher` compares a baseline single-unit `BudgetSnapshot` against a batch snapshot of size `N`. It asserts `batch_cost <= baseline_cost * max_factor`, or a per-item amortised ceiling, for both CPU and memory. Zero-cost baselines are handled without `NaN` or infinity. Failure diagnostics show baseline, batch, observed multiplier, per-item cost, and the configured ceiling.
+
+```rust
+use soroban_testkit_assert::{assert_budget_ratio, BudgetRatioMatcher};
+
+assert_budget_ratio!(
+    baseline = &base,
+    batch = &batch,
+    batch_size = 10,
+    max_factor = 4.0,
+);
+
+assert_budget_ratio!(
+    env,
+    baseline: || client.claim_one(&user),
+    batch: || client.claim_many(&user, &10),
+    batch_size = 10,
+    max_factor = 4.0,
+);
+```
+
+The same comparison is available programmatically through `BudgetRatioMatcher::new(10).max_factor(4.0).assert_within(&base, &batch)`.
