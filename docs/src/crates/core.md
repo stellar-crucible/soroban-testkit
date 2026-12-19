@@ -749,6 +749,67 @@ println!("{}", comparison.to_markdown());
 parameters. `byte_savings` and `rent_savings` are negative when the candidate is
 larger.
 
+## Ledger state root and snapshot comparison
+
+`LedgerStateHasher` folds the live storage of one or more contracts into a
+32-byte SHA-256 root, so two ledger states can be checked for equivalence with
+one comparison. That suits refactors and differential implementations: run the
+same workflow against both and compare roots.
+
+```rust
+use soroban_testkit_core::{diff_roots, HashOptions, LedgerStateHasher};
+
+let hasher = LedgerStateHasher::new();
+let before = hasher.capture(&env, &[vault.clone(), token.clone()]);
+// ... run the workflow ...
+let after = hasher.capture(&env, &[vault, token]);
+
+let diff = diff_roots(&before, &after);
+if !diff.is_equal() {
+    panic!("{}", diff.to_markdown());
+}
+```
+
+The root is canonical:
+
+- every live entry is one leaf, with instance storage unfolded into one leaf
+  per key;
+- leaves are sorted by contract, storage tier and the key's XDR bytes, so the
+  order writes happened in never reaches the hash;
+- a leaf hashes the contract, the tier and the key and value as length-prefixed
+  XDR, but not the ledger entry around them, so the host's
+  `last_modified_ledger_seq` stamp is not part of the state;
+- leaves and nodes combine in a binary Merkle tree with separate leaf and node
+  prefixes, and an empty state hashes to the SHA-256 of no bytes.
+
+`diff_roots` returns at once when the roots match. When they differ it walks
+both snapshots and reports each differing key as `Added`, `Removed`,
+`ValueChanged` or `TtlChanged`, with the contract, tier, and before and after
+values. `to_markdown` renders both roots and that table.
+
+`HashOptions` controls what goes into the root:
+
+```rust
+let options = HashOptions::new()
+    .include_ttl(true)                              // TTL-only changes move the root
+    .exclude_key(&env, &symbol_short!("updated"))   // a volatile timestamp
+    .exclude_tier(StorageTier::Temporary)           // session data
+    .positional_contracts(true);                    // compare two deployments
+let hasher = LedgerStateHasher::with_options(options);
+```
+
+TTLs are left out by default, so extending an entry's lifetime does not change
+the root. With `positional_contracts`, a contract is identified by its position
+in the list given to `capture` instead of by its address, so two
+implementations deployed at different addresses can be compared. The contract's
+Wasm hash is never hashed: two implementations hold equivalent state when their
+storage agrees. Snapshots hashed under different options are flagged in
+`StateDiff::options_differ`, because their roots are not comparable.
+
+The SHA-256 is implemented in the crate rather than taken from a new
+dependency. Its tests pin it to the FIPS 180-4 vectors and to the host's own
+`env.crypto().sha256` at every padding boundary.
+
 ## Call-stack depth auditing
 
 Deep contract composition has a hard ceiling: the host refuses one more nested

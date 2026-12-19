@@ -18,6 +18,7 @@ pub mod namespace_auditor;
 pub mod profiler;
 pub mod reentrancy;
 pub mod stack_depth;
+pub mod state_hasher;
 pub mod storage;
 pub mod storage_fragmentation;
 
@@ -70,6 +71,10 @@ pub use reentrancy::{
 pub use stack_depth::{
     CallFrame, StackDepthAuditor, StackDepthBreach, DEFAULT_WARNING_THRESHOLD,
     HOST_CALL_STACK_LIMIT,
+};
+pub use state_hasher::{
+    diff_roots, ContractRef, HashOptions, LedgerStateHasher, LedgerStateSnapshot, StateChange,
+    StateChangeKind, StateDiff, StateEntry,
 };
 pub use storage::{assert_storage_tier, StorageTier};
 pub use storage_fragmentation::{
