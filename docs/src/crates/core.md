@@ -688,6 +688,128 @@ println!("Projected Stroop savings: {} Stroops", report.total_projected_stroop_s
 let markdown = report.to_markdown();
 ```
 
+## XDR size profiler and packing hints
+
+Rent and write fees are charged per XDR byte, so the way a value encodes is what
+it costs to store. `XdrSizeProfiler` measures any value exactly as
+`soroban_env_host::xdr::WriteXdr` encodes it, splits a map or `#[contracttype]`
+struct into its container header, key bytes and value bytes, and suggests
+layout changes with the bytes each one saves:
+
+```rust
+use soroban_testkit_core::{HintKind, XdrSizeProfiler};
+
+let profiler = XdrSizeProfiler::new();
+let profile = profiler.profile(&env, &position); // any #[contracttype] or SDK value
+
+println!("{} bytes, {:.0}% header and keys", profile.total_bytes, profile.overhead_ratio() * 100.0);
+for field in &profile.fields {
+    println!("{}: {} key + {} value bytes", field.name, field.key_bytes, field.value_bytes);
+}
+for hint in &profile.hints {
+    println!("{} saves {} bytes: {:?}", hint.path, hint.savings_bytes, hint.kind);
+}
+println!("{}", profile.to_markdown());
+```
+
+A `#[contracttype]` struct encodes as a map keyed by its field names, so every
+stored copy pays for those names. A unit enum variant encodes as a vector
+holding the variant name, and a `#[repr(u32)]` integer enum as a plain `u32`.
+The hints follow from that:
+
+| Hint | Meaning | Saving |
+|---|---|---|
+| `LongKey` | A field name longer than `with_max_key_len` (default 9, the `symbol_short!` limit) | Padded name length minus the padded limit |
+| `StringKey` | A string or bytes map key | Key bytes minus 8, the size of a `#[repr(u32)]` enum key |
+| `IntegerEnum` | A unit enum variant | Encoded size minus 8 |
+| `NarrowInteger` | An integer wider than the sample needs (`i128` holding `500`) | The size difference between the two types |
+| `SparseField` | A field holding `void` (an unset `Option`) that still pays for its key | Key bytes plus 4 |
+| `DuplicateValue` | The same value as an earlier field | The duplicate's key and value bytes |
+| `FlattenNesting` | A map or vector with one element | The container header, plus the inner key for a map |
+
+Hints come from one sample value. `NarrowInteger` says what the sample holds,
+not what the field may need to hold, and two hints on the same field do not add
+up.
+
+### Comparing two layouts
+
+`compare` measures two candidate layouts of the same data and prices the
+difference as a year of persistent rent. Pricing uses the same arithmetic as
+[`FootprintSnapshot::rent_estimate`](#rent-projection-and-the-summary-table),
+over `LEDGERS_PER_YEAR` (6,307,200 five-second ledgers) by default:
+
+```rust
+let comparison = XdrSizeProfiler::new().compare(&env, &by_string_key, &by_enum_key);
+assert_eq!(comparison.byte_savings, 28);
+println!("saves {} stroops a year", comparison.rent_savings());
+println!("{}", comparison.to_markdown());
+```
+
+`with_ledgers` changes the horizon and `with_rent_parameters` the fee
+parameters. `byte_savings` and `rent_savings` are negative when the candidate is
+larger.
+
+## Ledger state root and snapshot comparison
+
+`LedgerStateHasher` folds the live storage of one or more contracts into a
+32-byte SHA-256 root, so two ledger states can be checked for equivalence with
+one comparison. That suits refactors and differential implementations: run the
+same workflow against both and compare roots.
+
+```rust
+use soroban_testkit_core::{diff_roots, HashOptions, LedgerStateHasher};
+
+let hasher = LedgerStateHasher::new();
+let before = hasher.capture(&env, &[vault.clone(), token.clone()]);
+// ... run the workflow ...
+let after = hasher.capture(&env, &[vault, token]);
+
+let diff = diff_roots(&before, &after);
+if !diff.is_equal() {
+    panic!("{}", diff.to_markdown());
+}
+```
+
+The root is canonical:
+
+- every live entry is one leaf, with instance storage unfolded into one leaf
+  per key;
+- leaves are sorted by contract, storage tier and the key's XDR bytes, so the
+  order writes happened in never reaches the hash;
+- a leaf hashes the contract, the tier and the key and value as length-prefixed
+  XDR, but not the ledger entry around them, so the host's
+  `last_modified_ledger_seq` stamp is not part of the state;
+- leaves and nodes combine in a binary Merkle tree with separate leaf and node
+  prefixes, and an empty state hashes to the SHA-256 of no bytes.
+
+`diff_roots` returns at once when the roots match. When they differ it walks
+both snapshots and reports each differing key as `Added`, `Removed`,
+`ValueChanged` or `TtlChanged`, with the contract, tier, and before and after
+values. `to_markdown` renders both roots and that table.
+
+`HashOptions` controls what goes into the root:
+
+```rust
+let options = HashOptions::new()
+    .include_ttl(true)                              // TTL-only changes move the root
+    .exclude_key(&env, &symbol_short!("updated"))   // a volatile timestamp
+    .exclude_tier(StorageTier::Temporary)           // session data
+    .positional_contracts(true);                    // compare two deployments
+let hasher = LedgerStateHasher::with_options(options);
+```
+
+TTLs are left out by default, so extending an entry's lifetime does not change
+the root. With `positional_contracts`, a contract is identified by its position
+in the list given to `capture` instead of by its address, so two
+implementations deployed at different addresses can be compared. The contract's
+Wasm hash is never hashed: two implementations hold equivalent state when their
+storage agrees. Snapshots hashed under different options are flagged in
+`StateDiff::options_differ`, because their roots are not comparable.
+
+The SHA-256 is implemented in the crate rather than taken from a new
+dependency. Its tests pin it to the FIPS 180-4 vectors and to the host's own
+`env.crypto().sha256` at every padding boundary.
+
 ## Call-stack depth auditing
 
 Deep contract composition has a hard ceiling: the host refuses one more nested

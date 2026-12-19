@@ -18,6 +18,7 @@ pub mod namespace_auditor;
 pub mod profiler;
 pub mod reentrancy;
 pub mod stack_depth;
+pub mod state_hasher;
 pub mod storage;
 pub mod storage_fragmentation;
 
@@ -26,6 +27,7 @@ pub use serde_json;
 pub mod tracer;
 pub mod ttl;
 pub mod wasm;
+pub mod xdr_size_profiler;
 
 pub use bench_stats::{
     BudgetDistribution, MetricStats, PercentileShift, StatisticalBudgetReport,
@@ -70,6 +72,10 @@ pub use stack_depth::{
     CallFrame, StackDepthAuditor, StackDepthBreach, DEFAULT_WARNING_THRESHOLD,
     HOST_CALL_STACK_LIMIT,
 };
+pub use state_hasher::{
+    diff_roots, ContractRef, HashOptions, LedgerStateHasher, LedgerStateSnapshot, StateChange,
+    StateChangeKind, StateDiff, StateEntry,
+};
 pub use storage::{assert_storage_tier, StorageTier};
 pub use storage_fragmentation::{
     ConsolidationOpportunity, FragmentationReport, StorageEntryMetrics,
@@ -77,3 +83,7 @@ pub use storage_fragmentation::{
 };
 pub use tracer::{CallOutcome, CallTracer, TraceFrame};
 pub use ttl::{RentThresholds, TtlExtension, TtlInspector, TtlStatus};
+pub use xdr_size_profiler::{
+    xdr_size, FieldSize, HintKind, LayoutComparison, PackingHint, SizeProfile, XdrSizeProfiler,
+    DEFAULT_MAX_KEY_LEN, LEDGERS_PER_YEAR,
+};
