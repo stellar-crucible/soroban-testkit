@@ -5,7 +5,7 @@ WASM analysis and host execution profiling — the primitives the rest of Testki
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-core</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · wasm · profiler · reentrancy · conservation</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · wasm · profiler · reentrancy · conservation · error_coverage · bench_stats · call_tree_export</span></div>
 Budget tracking, error decoding, storage inspection and contract dependency graphs — the primitives the rest of Testkit is built on.
 
 <div class="tk-spec">
@@ -90,6 +90,11 @@ dynamically growing vector or map.
 | `client_definition!` | Macro for concise client entry point declaration |
 | `CallTracer` | Recovers the cross-contract call tree of an invocation: depth, contract, function, metered CPU/memory and outcome per frame; renders ASCII trees and Mermaid sequence diagrams |
 | `TraceFrame`, `CallOutcome` | One traced contract frame, and whether it returned, failed (with the host error) or is unknown |
+| `ErrorCoverageMatrix` | Hit counts per declared `#[contracterror]` code, the variants nothing triggered, and a minimum-coverage gate |
+| `ErrorCoverageReport`, `VariantCoverage`, `UndeclaredError` | The matrix as serialisable data |
+| `StatisticalBudgetReport`, `BudgetDistribution`, `MetricStats` | Min, mean, percentiles, max and variance of CPU and memory over many samples, as Markdown and JSON |
+| `StatisticalComparison`, `PercentileShift`, `WelchTest` | A run against a baseline distribution, flagging `p95`/`p99` growth |
+| `CallTreeExporter`, `CallTreeNode` | A `CallTracer` tree with self and cumulative cost per frame and hot frames marked, as Mermaid, DOT, folded stacks or JSON |
 | `TtlInspector` | Live TTL of a storage entry in any tier, read without triggering eviction or auto-restore, with the ledger's rent thresholds |
 | `TtlStatus`, `RentThresholds` | `Live` / `Expired` (temporary) / `Archived` (persistent, instance), and the ledger's min/max TTL parameters |
 | `TtlExtension` | An entry's TTL before and after a call, checked against the host's `extend_ttl` rules |
@@ -1215,3 +1220,91 @@ println!("{}", auditor.report().to_text());
 
 Use `assert_diagnostic_count_lte` for a focused count check, and `diagnostic_log(&env)`
 for a quick formatted dump on test failure.
+
+## Contract error coverage (`ErrorCoverageMatrix`)
+
+Declare the codes a contract's `#[contracterror]` enum defines, feed the matrix
+every contract error the tests observe, and fail the build when too few variants
+were triggered:
+
+```rust,ignore
+use soroban_testkit_core::ErrorCoverageMatrix;
+
+let mut matrix = ErrorCoverageMatrix::new("vault").declare_all([
+    (VaultError::Paused as u32, "Paused"),
+    (VaultError::SlippageExceeded as u32, "SlippageExceeded"),
+    (VaultError::InvalidOracle as u32, "InvalidOracle"),
+]);
+
+matrix.record_outcome(&client.try_deposit(&user, &0)); // a `try_*` result
+matrix.record_error(VaultError::Paused);               // an error value
+matrix.record_message(panic_message);                  // "... Error(Contract, #1)"
+
+println!("{}", matrix.to_markdown());
+std::fs::write("error-coverage.json", matrix.to_json_string())?;
+matrix.assert_min_coverage(80.0);
+```
+
+Only contract errors are counted. A code that was never declared is listed as
+undeclared and does not raise the percentage, and `assert_min_coverage` fails
+for a matrix that declares nothing. Keep one matrix per contract. The test
+harness has no end-of-suite hook, so drive the failure paths from one test,
+share the matrix behind a `Mutex`, or `merge` several matrices before asserting.
+
+## Benchmark distributions (`StatisticalBudgetReport`)
+
+Measure a call many times, then compare the tail of the distribution with a
+recorded one. A regression that only some inputs reach moves `p95`/`p99` while
+`p50` stays where it was:
+
+```rust,ignore
+use soroban_testkit_core::{budget::BudgetSnapshot, StatisticalBudgetReport};
+
+let samples: Vec<BudgetSnapshot> = inputs
+    .iter()
+    .map(|amount| {
+        client.swap(amount);
+        BudgetSnapshot::last_invocation(&env)
+    })
+    .collect();
+
+let current = StatisticalBudgetReport::new("swap", samples)
+    .expect("at least one sample")
+    .with_tolerance_percent(10.0);
+let baseline = StatisticalBudgetReport::from_json(&std::fs::read_to_string("swap.json")?)?;
+
+println!("{}", current.to_markdown());
+current.compare(&baseline).assert_no_regression();
+```
+
+Percentiles are nearest-rank, so each is a measured value and
+`min <= p50 <= p95 <= p99 <= max`; below twenty samples `p95` and `p99` are the
+maximum. Variance and standard deviation use `n - 1`. A regression is `p95` or
+`p99`, CPU or memory, growing by more than the tolerance (default `0`). The
+comparison also reports Welch's t statistic for the shift in the mean, for
+reading only: it does not decide the verdict.
+
+## Call tree export (`CallTreeExporter`)
+
+Turns a [`CallTracer`](#api-at-a-glance) trace into diagrams for a pull request
+or architecture document, with each frame's own cost separated from that of its
+sub-calls:
+
+```rust,ignore
+use soroban_testkit_core::CallTracer;
+
+let trace = CallTracer::capture(&env, || router.swap(&user, &100))
+    .with_label(&router_id, "router")
+    .with_label(&pool_id, "pool");
+let export = trace.exporter().with_hot_threshold_percent(30.0);
+
+export.to_mermaid();       // flowchart TD
+export.to_dot();           // Graphviz digraph
+export.to_folded_stacks(); // input for flamegraph.pl or inferno
+export.to_json_string();   // the whole tree
+```
+
+Self costs add up exactly to the root's cumulative cost, for CPU and memory. A
+frame is **hot** when its self CPU exceeds the threshold share of its root
+(default 30%). Contract labels are escaped for Mermaid and DOT; folded stacks
+replace `;` with `:` because it separates frames there.
