@@ -1871,3 +1871,37 @@ assert_budget_ratio!(
 ```
 
 The same comparison is available programmatically through `BudgetRatioMatcher::new(10).max_factor(4.0).assert_within(&base, &batch)`.
+
+## Monotonic sequence assertions (`assert_monotonic!`, `assert_strictly_increasing!`)
+
+`MonotonicWatcher` and the slice macros check accrual, share-price, and nonce series over any `Ord + Display` type. Optional `max_jump` bounds detect sudden spikes. Failures print the exact `step[i-1] -> step[i]` transition and the full value series.
+
+```rust
+use soroban_testkit_assert::{
+    assert_monotonic, assert_strictly_increasing, MonotonicWatcher,
+};
+
+assert_monotonic!([10i128, 10, 12, 15]);
+assert_monotonic!([10u64, 12, 15], max_jump = 5);
+assert_strictly_increasing!([1u128, 2, 3]);
+
+let mut watcher = MonotonicWatcher::strictly_increasing().with_max_step_jump(10i128);
+watcher.record("t0", 100i128).record("t1", 105i128);
+watcher.assert();
+```
+
+## Reentrancy assertions (`assert_no_reentrancy_violation!`, `assert_reentrancy_blocked!`)
+
+`assert_no_reentrancy_violation!` accepts a `ReentrancyGuardAuditor` or `ReentrancyReport` and fails with a numbered chronological execution trace that highlights the exact external call or reentry violation step. `assert_reentrancy_blocked!` is for negative security tests: it passes only when the guard audit is clean, the attack was rejected, and state is unchanged.
+
+```rust
+use soroban_testkit_assert::{assert_no_reentrancy_violation, assert_reentrancy_blocked};
+
+assert_no_reentrancy_violation!(auditor);
+
+assert_reentrancy_blocked!(
+    auditor,
+    rejected = attack_call_failed,
+    state_unchanged = before_state == after_state
+);
+```

@@ -1430,3 +1430,33 @@ Self costs add up exactly to the root's cumulative cost, for CPU and memory. A
 frame is **hot** when its self CPU exceeds the threshold share of its root
 (default 30%). Contract labels are escaped for Mermaid and DOT; folded stacks
 replace `;` with `:` because it separates frames there.
+
+## Rounding drift auditor (`RoundingDriftAuditor`)
+
+`RoundingDriftAuditor` compares each observed integer output against an exact rational reference across repeated operations and tracks signed per-step error, cumulative drift, and maximum single-step deviation. It distinguishes protocol-favoring floor rounding (safe) from user-favoring ceiling rounding (exploitable) and fails with a structured drift table when user-favorable cumulative drift exceeds tolerance.
+
+```rust,ignore
+use soroban_testkit_core::RoundingDriftAuditor;
+
+let mut auditor = RoundingDriftAuditor::new().with_tolerance(10);
+for _ in 0..500 {
+    auditor.record("withdraw_share", observed_payout, 100, 3);
+}
+let report = auditor.assert_within_tolerance();
+println!("{}", report.to_text());
+assert_eq!(report.verdict.to_string(), "protocol-favoring (safe)");
+```
+
+## Event volume auditor (`EventVolumeAuditor`)
+
+`EventVolumeAuditor` measures contract events emitted in an invocation: event count, per-event XDR bytes, payload bytes, total bytes, and the largest offending topic/payload. `EventVolumeLimits` bounds count, single event bytes, total bytes, and the topic repetition threshold used to flag unbatched loop bursts.
+
+```rust,ignore
+use soroban_testkit_core::{EventVolumeAuditor, EventVolumeLimits};
+
+let auditor = EventVolumeAuditor::new()
+    .with_limits(EventVolumeLimits::default())
+    .with_max_count(20);
+let report = auditor.assert_within_limits(&env);
+println!("{}", report.to_text());
+```

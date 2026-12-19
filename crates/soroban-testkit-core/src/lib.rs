@@ -8,6 +8,7 @@ pub mod coverage;
 pub mod diagnostic_event;
 pub mod error;
 pub mod error_coverage;
+pub mod event_volume_auditor;
 pub mod flamegraph;
 pub mod footprint;
 pub mod instance_bloat;
@@ -17,6 +18,7 @@ pub mod memory_profiler;
 pub mod namespace_auditor;
 pub mod profiler;
 pub mod reentrancy;
+pub mod rounding_auditor;
 pub mod stack_depth;
 pub mod state_hasher;
 pub mod storage;
@@ -51,6 +53,9 @@ pub use diagnostic_event::{
 pub use error_coverage::{
     ErrorCoverageMatrix, ErrorCoverageReport, UndeclaredError, VariantCoverage,
 };
+pub use event_volume_auditor::{
+    EventMeasurement, EventVolumeAuditor, EventVolumeBreach, EventVolumeLimits, EventVolumeReport,
+};
 pub use flamegraph::{FlamegraphHotspot, GasFlamegraphGenerator};
 pub use footprint::{
     FootprintSnapshot, RentEstimate, RentParameters, StorageFootprint, StorageFootprintDiff,
@@ -67,6 +72,9 @@ pub use reentrancy::{
     ReentrancyGuardAuditor, ReentrancyReport, ReentrancyViolation, ReentrancyViolationKind,
     TimelineStep, REENTRANCY_EVENT_TOPIC, REENTRANCY_EXTERNAL_CALL, REENTRANCY_REENTRY_ATTEMPT,
     REENTRANCY_STORAGE_READ, REENTRANCY_STORAGE_WRITE,
+};
+pub use rounding_auditor::{
+    DriftFraction, DriftStep, RoundingDriftAuditor, RoundingDriftReport, RoundingVerdict,
 };
 pub use stack_depth::{
     CallFrame, StackDepthAuditor, StackDepthBreach, DEFAULT_WARNING_THRESHOLD,
