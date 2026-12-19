@@ -1,3 +1,4 @@
+pub mod bench_stats;
 pub mod budget;
 pub mod budget_report;
 pub mod compatibility;
@@ -25,6 +26,10 @@ pub mod tracer;
 pub mod ttl;
 pub mod wasm;
 
+pub use bench_stats::{
+    BudgetDistribution, MetricStats, PercentileShift, StatisticalBudgetReport,
+    StatisticalComparison, WelchTest,
+};
 pub use budget_report::{BudgetComparison, DiffStatus, FunctionBudgetDiff};
 pub use compatibility::{
     CompatibilityAuditor, CompatibilityGrade, CompatibilityScorecard, DeprecationItem,
