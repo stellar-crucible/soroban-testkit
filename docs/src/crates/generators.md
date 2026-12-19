@@ -1400,3 +1400,7 @@ fn transfer_args() -> impl Strategy<Value = (i128, i128)> {
 ## AMM math strategies (`amm_math`)
 
 `pool_reserves()`, `asymmetric_pool_reserves()`, `tick_range(tick_spacing)`, `sqrt_price_x64()` and `swap_hop_sequence(max_hops)` generate balanced and extreme reserve pairs, spacing-aligned tick ranges, canonical sqrt prices and multi-hop swap routes with dust-input weighting.
+
+## Perpetual futures strategies (`perpetuals`)
+
+`perp_position(max_leverage)`, `funding_rate_series(steps)`, `mark_index_spread()` and `perp_trade_sequence()` generate leveraged long/short positions, positive/negative/zero funding-rate series, bounded mark/index divergence, and open/add-margin/remove-margin/price-move/close sequences. Positions respect `collateral >= initial_margin >= maintenance_margin`, and `settle_position` models PnL, liquidation and insurance-fund conservation including bad debt.

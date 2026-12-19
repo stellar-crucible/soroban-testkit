@@ -44,6 +44,8 @@ pub mod multisig;
 pub mod orderbook;
 #[cfg(feature = "proptest")]
 pub mod payload_fuzz;
+#[cfg(feature = "proptest")]
+pub mod perpetuals;
 pub mod sep41_allowance;
 #[cfg(feature = "proptest")]
 pub mod state_machine;
@@ -160,6 +162,11 @@ pub use orderbook::{
 #[cfg(feature = "proptest")]
 pub use payload_fuzz::{
     adversarial_string, bounded_bytes, delimiter_injection_string, domain_label_string, uri_string,
+};
+#[cfg(feature = "proptest")]
+pub use perpetuals::{
+    funding_rate_series, mark_index_spread, perp_position, perp_trade_sequence, settle_position,
+    MarkIndexSpread, PerpPosition, PerpScenario, PerpTrade, Settlement, MAX_LEVERAGE,
 };
 #[cfg(feature = "proptest")]
 pub use sep41_allowance::{
