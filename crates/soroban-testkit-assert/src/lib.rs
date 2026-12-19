@@ -2,6 +2,7 @@ pub mod auth;
 pub mod auth_args;
 pub mod auth_tree;
 pub mod balance;
+pub mod balance_delta;
 pub mod budget;
 pub mod budget_diff;
 pub mod budget_ratio;
@@ -21,6 +22,7 @@ pub mod storage;
 pub mod storage_namespace;
 pub mod token_conservation;
 pub mod ttl;
+pub mod xdr_size;
 
 pub use auth::{
     assert_auth_invoker_distinct_internal, AuthArgs, AuthMatcher, AuthStrictMatcher,
@@ -31,6 +33,10 @@ pub use auth_tree::AuthTreeMockBuilder;
 pub use balance::{
     assert_balance_conserved_internal, AccountBalanceEntry, BalanceConservationReport,
     IntoTrackedAccount, TrackedAccount,
+};
+pub use balance_delta::{
+    expectation, within, BalanceDeltaGuard, BalanceDeltaReport, BalanceDeltaRow, ExpectedDelta,
+    IntoBalanceAccount, IntoExpectedDelta, TokenDeltaExpectation, TrackedBalanceAccount,
 };
 pub use budget_diff::{
     measure_invocation_budget, BudgetDiffMatcher, BudgetDiffReport, BudgetDiffViolation,
@@ -67,3 +73,7 @@ pub use token_conservation::{
     TokenConservationReport, TokenConservationTracker,
 };
 pub use ttl::{check_ttl_extended, TtlAssertionFailure, TtlFailureKind, TtlMatcher, TtlSnapshot};
+pub use xdr_size::{
+    check_entry_size_under, check_xdr_size, entry_xdr_size, xdr_len, XdrSizeReport,
+    HEADROOM_WARNING_PERCENT,
+};
