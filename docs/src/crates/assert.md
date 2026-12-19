@@ -4,7 +4,7 @@ Fluent matchers for contract events, authorizations and storage, so assertions r
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-assert</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">events · invocation · auth · balance · storage · budget_diff · budget · budget_ratio · event_correlation · storage_namespace · ttl · chain · panic_msg · snapshot</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">events · event_multiset · event_correlation · invocation · auth · auth_args · err_variant · math · balance · storage · storage_namespace · budget_diff · budget_ratio · budget · ttl · chain · panic_msg · snapshot</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Style</span><span class="tk-spec__value">chainable builder</span></div>
 </div>
 
@@ -55,6 +55,13 @@ Fluent matchers for contract events, authorizations and storage, so assertions r
 | `assert_budget_diff_within!(..)` | Asserts relative gas savings between baseline and optimized closures with side-by-side failure diff table |
 | `assert_snapshot_matches!(name, value, env)` | Serializes contract state, events or return values to canonical JSON and compares with a committed snapshot |
 | `SnapshotOptions::new()` | Exact comparison by default; opt into address normalization and recursive field removal |
+| `assert_approx_eq_bps!(observed, expected, bps)` | Observed value is within a tolerance in basis points of expected |
+| `assert_approx_eq_abs!(observed, expected, tolerance)` | Observed value is within an absolute tolerance of expected |
+| `assert_ratio_within!(..)` | Rational or WAD-scaled ratio is within a basis-point tolerance |
+| `assert_err_variant!(call, Error::Variant)` | `try_*` call failed with an exact contract error variant or `InvokeError` |
+| `assert_err_one_of!(call, [Error::A, Error::B])` | `try_*` call failed with any allowed contract error variant |
+| `assert_event_order_independent!(env, [..])` | Events match expected patterns as an unordered multiset |
+| `assert_auth_args_match!(env, {..})` | `require_auth_for_args` arguments satisfy positional matchers |
 | `AssertChain::new(&env)` | Composable fluent builder aggregating event, auth, budget, storage-tier, and balance-delta checks into one report |
 
 ## Event matching
@@ -1590,6 +1597,96 @@ Failures (2):
   1. [step 2] expect_auth("withdraw") — ...
   2. [step 4] expect_balance_delta(expected -9999) — ...
 ```
+
+## Fixed-point math assertions
+
+DeFi tests often tolerate a few basis points of rounding from integer divisions. These macros use overflow-safe `i128`/`u128` arithmetic and handle zero expected values without division by zero:
+
+```rust
+use soroban_testkit_assert::{
+    assert_approx_eq_abs, assert_approx_eq_bps, assert_ratio_within,
+};
+
+// Observed amount is within 5 bps of expected.
+assert_approx_eq_bps!(9_995i128, 10_000i128, 5);
+
+// Directional check: observed must be <= expected and within 5 bps.
+assert_approx_eq_bps!(9_999i128, 10_000i128, 5, favors_protocol);
+
+// Absolute tolerance.
+assert_approx_eq_abs!(1_050i128, 1_000i128, 50);
+
+// Two WAD-scaled ratios within 10 bps.
+assert_ratio_within!(999_000_000_000_000_000i128, 1_000_000_000_000_000_000i128, 10);
+
+// Rational ratios compared by cross-multiplication.
+assert_ratio_within!(1i128, 3i128, 333_333i128, 1_000_000i128, 1);
+```
+
+Named forms (`observed:`, `expected:`, `bps:`, `tolerance:`) are also accepted. On failure the message prints observed, expected, absolute difference, and signed basis-point deviation. Extreme values such as `i128::MAX / 2` and `i128::MIN` never overflow.
+
+## Typed error variant assertions
+
+`assert_err_variant!` flattens the nested `try_*` result shape and reports four mismatch modes distinctly: unexpected `Ok(value)`, wrong contract error variant, conversion error, and host/invoke error. Use `assert_err_one_of!` when several variants are acceptable:
+
+```rust
+use soroban_sdk::InvokeError;
+use soroban_testkit_assert::{assert_err_one_of, assert_err_variant};
+
+assert_err_variant!(client.try_transfer(&from, &to, &amount), TokenError::InsufficientBalance);
+assert_err_variant!(client.try_transfer(&from, &to, &amount), InvokeError::Contract(7));
+assert_err_one_of!(
+    client.try_transfer(&from, &to, &amount),
+    [TokenError::InsufficientBalance, TokenError::Unauthorized]
+);
+```
+
+`check_err_variant` and `check_err_one_of` return `Result<(), String>` for tests that inspect the diagnostic without panicking.
+
+## Order-independent event matching
+
+`assert_event_order_independent!` treats events as a multiset: any permutation passes, duplicate patterns require the same number of observed events, and missing or surplus events fail with unmatched expectations and extra events printed side by side. Use `from = contract_id` to scope the observed set:
+
+```rust
+use soroban_testkit_assert::assert_event_order_independent;
+
+assert_event_order_independent!(env, [
+    { topic: "Fee" },
+    { topic: "Transfer" },
+    { topic: "Transfer", data: |data| data.deserialize::<u32>() == Some(200) },
+]);
+
+assert_event_order_independent!(log, from = token_id, [
+    { topic: "Transfer" },
+    { topic: "Fee" },
+]);
+```
+
+Patterns accept `topic`, optional `contract`, optional `data` predicate, and optional `label`. The `EventMultisetMatcher` builder exposes the same matching programmatically.
+
+## Authorization argument matchers
+
+`assert_auth_args_match!` validates recorded `Env::auths()` argument vectors position-by-position. Use `_` or `any` for wildcards, literals for exact values, `1..=100` or `in_range(min, max)` for ranges, `non_zero` for a non-zero numeric value, and `predicate(|value| ..)` or `|value| ..` for custom predicates:
+
+```rust
+use soroban_testkit_assert::assert_auth_args_match;
+
+assert_auth_args_match!(env, {
+    function: "transfer",
+    args: [_, exact(1_000i128), 1..=100, non_zero],
+});
+
+// Validate nested sub-invocation arguments alongside root arguments.
+assert_auth_args_match!(env, {
+    function: "route",
+    args: [_, non_zero],
+    sub_invocations: [
+        { function: "transfer", args: [exact(500i128)] },
+    ],
+});
+```
+
+Add `recursive: true` to search nested invocations as well as root authorizations. Failures print index-by-index diagnostics with the observed argument type, expected matcher, observed value, and `match`/`MISMATCH` status. The `ArgMatcher` enum and `AuthArgsMatcher` builder are available for programmatic use.
 
 
 
