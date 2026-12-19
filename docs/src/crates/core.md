@@ -688,6 +688,67 @@ println!("Projected Stroop savings: {} Stroops", report.total_projected_stroop_s
 let markdown = report.to_markdown();
 ```
 
+## XDR size profiler and packing hints
+
+Rent and write fees are charged per XDR byte, so the way a value encodes is what
+it costs to store. `XdrSizeProfiler` measures any value exactly as
+`soroban_env_host::xdr::WriteXdr` encodes it, splits a map or `#[contracttype]`
+struct into its container header, key bytes and value bytes, and suggests
+layout changes with the bytes each one saves:
+
+```rust
+use soroban_testkit_core::{HintKind, XdrSizeProfiler};
+
+let profiler = XdrSizeProfiler::new();
+let profile = profiler.profile(&env, &position); // any #[contracttype] or SDK value
+
+println!("{} bytes, {:.0}% header and keys", profile.total_bytes, profile.overhead_ratio() * 100.0);
+for field in &profile.fields {
+    println!("{}: {} key + {} value bytes", field.name, field.key_bytes, field.value_bytes);
+}
+for hint in &profile.hints {
+    println!("{} saves {} bytes: {:?}", hint.path, hint.savings_bytes, hint.kind);
+}
+println!("{}", profile.to_markdown());
+```
+
+A `#[contracttype]` struct encodes as a map keyed by its field names, so every
+stored copy pays for those names. A unit enum variant encodes as a vector
+holding the variant name, and a `#[repr(u32)]` integer enum as a plain `u32`.
+The hints follow from that:
+
+| Hint | Meaning | Saving |
+|---|---|---|
+| `LongKey` | A field name longer than `with_max_key_len` (default 9, the `symbol_short!` limit) | Padded name length minus the padded limit |
+| `StringKey` | A string or bytes map key | Key bytes minus 8, the size of a `#[repr(u32)]` enum key |
+| `IntegerEnum` | A unit enum variant | Encoded size minus 8 |
+| `NarrowInteger` | An integer wider than the sample needs (`i128` holding `500`) | The size difference between the two types |
+| `SparseField` | A field holding `void` (an unset `Option`) that still pays for its key | Key bytes plus 4 |
+| `DuplicateValue` | The same value as an earlier field | The duplicate's key and value bytes |
+| `FlattenNesting` | A map or vector with one element | The container header, plus the inner key for a map |
+
+Hints come from one sample value. `NarrowInteger` says what the sample holds,
+not what the field may need to hold, and two hints on the same field do not add
+up.
+
+### Comparing two layouts
+
+`compare` measures two candidate layouts of the same data and prices the
+difference as a year of persistent rent. Pricing uses the same arithmetic as
+[`FootprintSnapshot::rent_estimate`](#rent-projection-and-the-summary-table),
+over `LEDGERS_PER_YEAR` (6,307,200 five-second ledgers) by default:
+
+```rust
+let comparison = XdrSizeProfiler::new().compare(&env, &by_string_key, &by_enum_key);
+assert_eq!(comparison.byte_savings, 28);
+println!("saves {} stroops a year", comparison.rent_savings());
+println!("{}", comparison.to_markdown());
+```
+
+`with_ledgers` changes the horizon and `with_rent_parameters` the fee
+parameters. `byte_savings` and `rent_savings` are negative when the candidate is
+larger.
+
 ## Call-stack depth auditing
 
 Deep contract composition has a hard ceiling: the host refuses one more nested

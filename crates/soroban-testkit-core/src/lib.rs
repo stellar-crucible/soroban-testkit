@@ -26,6 +26,7 @@ pub use serde_json;
 pub mod tracer;
 pub mod ttl;
 pub mod wasm;
+pub mod xdr_size_profiler;
 
 pub use bench_stats::{
     BudgetDistribution, MetricStats, PercentileShift, StatisticalBudgetReport,
@@ -77,3 +78,7 @@ pub use storage_fragmentation::{
 };
 pub use tracer::{CallOutcome, CallTracer, TraceFrame};
 pub use ttl::{RentThresholds, TtlExtension, TtlInspector, TtlStatus};
+pub use xdr_size_profiler::{
+    xdr_size, FieldSize, HintKind, LayoutComparison, PackingHint, SizeProfile, XdrSizeProfiler,
+    DEFAULT_MAX_KEY_LEN, LEDGERS_PER_YEAR,
+};
