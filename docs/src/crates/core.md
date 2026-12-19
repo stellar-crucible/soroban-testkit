@@ -5,7 +5,7 @@ WASM analysis and host execution profiling — the primitives the rest of Testki
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-core</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · wasm · profiler · reentrancy · conservation</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · wasm · profiler · reentrancy · conservation · error_coverage</span></div>
 Budget tracking, error decoding, storage inspection and contract dependency graphs — the primitives the rest of Testkit is built on.
 
 <div class="tk-spec">
@@ -90,6 +90,8 @@ dynamically growing vector or map.
 | `client_definition!` | Macro for concise client entry point declaration |
 | `CallTracer` | Recovers the cross-contract call tree of an invocation: depth, contract, function, metered CPU/memory and outcome per frame; renders ASCII trees and Mermaid sequence diagrams |
 | `TraceFrame`, `CallOutcome` | One traced contract frame, and whether it returned, failed (with the host error) or is unknown |
+| `ErrorCoverageMatrix` | Hit counts per declared `#[contracterror]` code, the variants nothing triggered, and a minimum-coverage gate |
+| `ErrorCoverageReport`, `VariantCoverage`, `UndeclaredError` | The matrix as serialisable data |
 | `TtlInspector` | Live TTL of a storage entry in any tier, read without triggering eviction or auto-restore, with the ledger's rent thresholds |
 | `TtlStatus`, `RentThresholds` | `Live` / `Expired` (temporary) / `Archived` (persistent, instance), and the ledger's min/max TTL parameters |
 | `TtlExtension` | An entry's TTL before and after a call, checked against the host's `extend_ttl` rules |
@@ -1215,3 +1217,33 @@ println!("{}", auditor.report().to_text());
 
 Use `assert_diagnostic_count_lte` for a focused count check, and `diagnostic_log(&env)`
 for a quick formatted dump on test failure.
+
+## Contract error coverage (`ErrorCoverageMatrix`)
+
+Declare the codes a contract's `#[contracterror]` enum defines, feed the matrix
+every contract error the tests observe, and fail the build when too few variants
+were triggered:
+
+```rust,ignore
+use soroban_testkit_core::ErrorCoverageMatrix;
+
+let mut matrix = ErrorCoverageMatrix::new("vault").declare_all([
+    (VaultError::Paused as u32, "Paused"),
+    (VaultError::SlippageExceeded as u32, "SlippageExceeded"),
+    (VaultError::InvalidOracle as u32, "InvalidOracle"),
+]);
+
+matrix.record_outcome(&client.try_deposit(&user, &0)); // a `try_*` result
+matrix.record_error(VaultError::Paused);               // an error value
+matrix.record_message(panic_message);                  // "... Error(Contract, #1)"
+
+println!("{}", matrix.to_markdown());
+std::fs::write("error-coverage.json", matrix.to_json_string())?;
+matrix.assert_min_coverage(80.0);
+```
+
+Only contract errors are counted. A code that was never declared is listed as
+undeclared and does not raise the percentage, and `assert_min_coverage` fails
+for a matrix that declares nothing. Keep one matrix per contract. The test
+harness has no end-of-suite hook, so drive the failure paths from one test,
+share the matrix behind a `Mutex`, or `merge` several matrices before asserting.

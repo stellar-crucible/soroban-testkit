@@ -5,6 +5,7 @@ pub mod conservation;
 pub mod coverage;
 pub mod diagnostic_event;
 pub mod error;
+pub mod error_coverage;
 pub mod flamegraph;
 pub mod footprint;
 pub mod instance_bloat;
@@ -37,6 +38,9 @@ pub use coverage::{
 pub use diagnostic_event::{
     assert_clean_diagnostics, diagnostic_log, diagnostics_contain_address, DiagnosticEventAuditor,
     DiagnosticEventCategory, DiagnosticEventRecord, DiagnosticEventReport, SensitivePayloadFinding,
+};
+pub use error_coverage::{
+    ErrorCoverageMatrix, ErrorCoverageReport, UndeclaredError, VariantCoverage,
 };
 pub use flamegraph::{FlamegraphHotspot, GasFlamegraphGenerator};
 pub use footprint::{
