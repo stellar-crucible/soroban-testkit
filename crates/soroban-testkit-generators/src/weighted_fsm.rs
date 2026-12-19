@@ -303,7 +303,7 @@ where
     /// still owes coverage to.
     pub fn unvisited_transitions(&self) -> Vec<(&State, &Action)> {
         let mut unvisited = Vec::new();
-        for (state, _) in self.state_visits.iter() {
+        for state in self.state_visits.keys() {
             for action in &self.registered {
                 if !self
                     .transition_hits
