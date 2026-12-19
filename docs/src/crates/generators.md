@@ -1400,3 +1400,7 @@ fn transfer_args() -> impl Strategy<Value = (i128, i128)> {
 ## AMM math strategies (`amm_math`)
 
 `pool_reserves()`, `asymmetric_pool_reserves()`, `tick_range(tick_spacing)`, `sqrt_price_x64()` and `swap_hop_sequence(max_hops)` generate balanced and extreme reserve pairs, spacing-aligned tick ranges, canonical sqrt prices and multi-hop swap routes with dust-input weighting.
+
+## Insurance pool strategies (`insurance`)
+
+`cover_policy()`, `claim_wave(pool_capital)` and `underwriter_stake_sequence()` generate policies with expiry boundaries, claim waves in normal, exact-depletion, and over-subscribed pro-rata regimes, and non-negative underwriter deposit/withdrawal sequences. Claim waves always contain at least two policies so failing properties shrink to a minimal two-policy counterexample. `settle_claim_wave` returns full or pro-rata payouts and proves total payouts never exceed pool capital.
