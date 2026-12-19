@@ -4,7 +4,7 @@ Fluent matchers for contract events, authorizations and storage, so assertions r
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-assert</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">events · invocation · auth · balance · storage · budget_diff · budget · chain · panic_msg · snapshot</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">events · invocation · auth · balance · balance_delta · storage · budget_diff · budget · chain · panic_msg · snapshot · xdr_size</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Style</span><span class="tk-spec__value">chainable builder</span></div>
 </div>
 
@@ -52,6 +52,10 @@ Fluent matchers for contract events, authorizations and storage, so assertions r
 | `StorageQuotaMatcher::assert_matches()` | Asserts storage tier counts satisfy exact quotas or upper bounds |
 | `assert_storage_tier_count!(env, contract, { .. })` | Macro enforcing allocation quotas across instance, persistent, and temporary tiers |
 | `assert_balance_conserved!(..)` | Asserts total token balance conservation across accounts, fee pools, and reserves |
+| `BalanceDeltaGuard::new(&env).track(&token, accounts)` | Snapshots pre-call token balances for named accounts |
+| `assert_balance_delta!(guard, { "alice" => -100, "bob" => +100 })` | Asserts exact or tolerance-bounded signed token balance deltas, across one or more tokens |
+| `assert_xdr_size_under!(&env, value, max_bytes)` | Asserts a value serializes to at most `max_bytes` XDR bytes |
+| `assert_entry_size_under!(&env, &contract, &key, max_bytes)` | Asserts a live storage entry serializes to at most `max_bytes` XDR bytes |
 | `assert_budget_diff_within!(..)` | Asserts relative gas savings between baseline and optimized closures with side-by-side failure diff table |
 | `assert_snapshot_matches!(name, value, env)` | Serializes contract state, events or return values to canonical JSON and compares with a committed snapshot |
 | `SnapshotOptions::new()` | Exact comparison by default; opt into address normalization and recursive field removal |
@@ -1590,5 +1594,88 @@ Failures (2):
   1. [step 2] expect_auth("withdraw") — ...
   2. [step 4] expect_balance_delta(expected -9999) — ...
 ```
+
+## Multi-account balance deltas (`assert_balance_delta!`)
+
+Token tests usually read balances before and after a call for several accounts, then compare each difference by hand. `BalanceDeltaGuard` snapshots the pre-call balances of any number of `(label, address)` pairs across one or more token contracts, and `assert_balance_delta!` checks the signed deltas after the action:
+
+```rust
+use soroban_testkit_assert::assert_balance_delta;
+use soroban_testkit_assert::balance_delta::{within, BalanceDeltaGuard};
+
+let guard = BalanceDeltaGuard::new(&env).track(
+    &token_id,
+    [("alice", &alice), ("bob", &bob), ("pool", &pool)],
+);
+
+client.swap(&alice, &bob, &1_000);
+
+// Exact signed deltas, a zero change, or a tolerance band around zero.
+assert_balance_delta!(guard, {
+    "alice" => -1_000,
+    "bob" => +990,
+    "pool" => +10,
+    "treasury" => 0,
+    "fee_rounding" => within(1),
+});
+```
+
+Each expected delta is a signed integer (`+100`, `-100`, `0`) or a tolerance band from `within(tol)`, which passes when the observed delta is between `-tol` and `tol`. A return value gives the structured `BalanceDeltaReport`; a mismatch panics with one reconciliation table that lists every mismatched account:
+
+```text
+Balance delta mismatch: 1 account(s) did not match the expected delta
+| Account      | Before | After | Observed Delta | Expected Delta | Status   |
+|--------------|--------|-------|----------------|----------------|----------|
+| alice        |   1000 |   900 |           -100 |           -100 | OK       |
+| bob          |      0 |    99 |            +99 |           +100 | MISMATCH |
+```
+
+Name each token with `track_named` and check all of them in one table. This covers swaps that move two assets, such as Token A for Token B:
+
+```rust
+let guard = BalanceDeltaGuard::new(&env)
+    .track_named("token_a", &token_a, [("alice", &alice), ("pool", &pool)])
+    .track_named("token_b", &token_b, [("alice", &alice), ("pool", &pool)]);
+
+client.swap(&alice, &1_000);
+
+assert_balance_delta!(guard,
+    token_a => { "alice" => -1_000, "pool" => +1_000 },
+    token_b => { "alice" => +990, "pool" => -990 },
+);
+```
+
+`track` works for the common single-token case. With several tracked tokens, use `track_named` and the `label => { .. }` selectors, or pass a token address directly as the selector.
+
+## XDR size bounds (`assert_xdr_size_under!`)
+
+Soroban caps ledger entries and transaction payloads in bytes, so a growing `Vec` or `Map` can push a contract over the limit without any logic error. `assert_xdr_size_under!` measures the exact XDR byte length of any value that converts to a ledger value:
+
+```rust
+use soroban_testkit_assert::assert_xdr_size_under;
+
+assert_xdr_size_under!(&env, 42u32, 64);
+assert_xdr_size_under!(&env, receipt, 512);
+assert_xdr_size_under!(&env, balances_map, 8_192);
+```
+
+A value exactly at `max_bytes` passes. A value above the cap panics with the observed bytes, the limit, the excess bytes, and both the percentage over the cap and the percentage of the limit used:
+
+```text
+XDR size limit exceeded for value: observed 120 bytes, limit 64 bytes, excess 56 bytes (88% over cap; 187% of limit used)
+```
+
+When a value is within the cap but above 80% of it (`HEADROOM_WARNING_PERCENT`), the check prints a warning to stderr and returns it in `XdrSizeReport::warning` without failing. `check_xdr_size(&env, value, max_bytes)` returns the full `XdrSizeReport` (`bytes`, `limit`, `excess`, `percent_used`, `percent_over`) without needing a macro; `xdr_len(&env, value)` gives the raw byte count.
+
+The same bound applies to a live storage entry. `assert_entry_size_under!` finds the entry in instance, persistent or temporary storage, and panics if the key is absent:
+
+```rust
+use soroban_testkit_assert::assert_entry_size_under;
+
+let key = Symbol::new(&env, "cfg");
+assert_entry_size_under!(&env, &contract_id, &key, 64);
+```
+
+`check_entry_size_under(&env, &contract, key, max_bytes)` and `entry_xdr_size(&env, &contract, &scval_key)` expose the same lookup without panicking.
 
 
