@@ -84,7 +84,7 @@ impl<SM: SorobanStateMachine + Clone> SorobanStateMachineRunner<SM> {
 
         runner
             .run(&action_sequence, |actions| {
-                let model = machine.initial_model();
+                let mut model = machine.initial_model();
                 let mut context = machine.create_context();
 
                 // Execute each action in sequence
@@ -95,7 +95,7 @@ impl<SM: SorobanStateMachine + Clone> SorobanStateMachineRunner<SM> {
                     }
 
                     // Apply to model
-                    machine.apply_to_model(&mut model.clone(), &action);
+                    machine.apply_to_model(&mut model, &action);
 
                     // Execute against real contract
                     machine

@@ -2269,6 +2269,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "soroban-testkit-example-options-vault"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
 name = "soroban-testkit-example-orderbook"
 version = "0.5.0"
 dependencies = [
@@ -2330,6 +2342,30 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-smart-account"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-soulbound-badge"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-stableswap-amm"
 version = "0.5.0"
 dependencies = [
  "proptest",

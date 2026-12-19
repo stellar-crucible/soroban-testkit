@@ -58,8 +58,8 @@ proptest! {
         let sell_amt = sell * ONE;
         let buy_amt = sell_amt * 2;
         fx.client().rebalance(&fx.trader, &fx.token_a, &fx.token_b, &sell_amt, &buy_amt);
-        // After rebalance, A moves toward target if it was overweight; tolerance check should be boolean.
-        let ok_a = fx.client().is_within_tolerance(&fx.token_a, &10_000u32);
-        prop_assert!(ok_a || !ok_a);
+        // The small swap moves A's allocation by at most 500 basis points.
+        let ok_a = fx.client().is_within_tolerance(&fx.token_a, &500u32);
+        prop_assert!(ok_a);
     }
 }
