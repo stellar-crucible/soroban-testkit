@@ -85,6 +85,8 @@ pub fn compute_d(x: i128, y: i128, amp: u32) -> Option<i128> {
     if x < 0 || y < 0 || !(MIN_AMP..=MAX_AMP).contains(&amp) {
         return None;
     }
+    // Canonicalize reserves so integer rounding cannot depend on asset order.
+    let (x, y) = if x <= y { (x, y) } else { (y, x) };
     let sum = x.checked_add(y)?;
     if sum == 0 {
         return Some(0);

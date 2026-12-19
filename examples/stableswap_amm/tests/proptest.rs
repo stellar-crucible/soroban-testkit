@@ -84,3 +84,11 @@ proptest! {
         prop_assert!(current <= 100u32.max(target));
     }
 }
+
+#[test]
+fn invariant_is_symmetric_for_imbalanced_reserves() {
+    let x = 3_425_467;
+    let y = 960_145_048;
+    let amp = 31;
+    assert_eq!(compute_d(x, y, amp), compute_d(y, x, amp));
+}
