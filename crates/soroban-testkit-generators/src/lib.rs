@@ -5,7 +5,13 @@ pub mod types;
 pub mod arbitrary;
 
 #[cfg(feature = "proptest")]
+pub mod amm_math;
+#[cfg(feature = "proptest")]
+pub mod auction;
+#[cfg(feature = "proptest")]
 pub mod authorization;
+#[cfg(feature = "proptest")]
+pub mod bls12_381;
 #[cfg(feature = "proptest")]
 pub mod bridge;
 #[cfg(feature = "proptest")]
@@ -25,9 +31,20 @@ pub mod financial;
 #[cfg(feature = "proptest")]
 pub mod fixed_point;
 #[cfg(feature = "proptest")]
+pub mod footprint_gen;
+#[cfg(feature = "proptest")]
+pub mod governance;
+#[cfg(feature = "proptest")]
+pub mod lending;
+#[cfg(feature = "proptest")]
+pub mod merkle;
+#[cfg(feature = "proptest")]
 pub mod multisig;
 #[cfg(feature = "proptest")]
+pub mod orderbook;
+#[cfg(feature = "proptest")]
 pub mod payload_fuzz;
+pub mod sep41_allowance;
 #[cfg(feature = "proptest")]
 pub mod state_machine;
 #[cfg(feature = "proptest")]
@@ -47,10 +64,31 @@ pub mod ttl;
 #[cfg(feature = "proptest")]
 pub mod tuples;
 #[cfg(feature = "proptest")]
+pub mod vesting;
+#[cfg(feature = "proptest")]
 pub mod xdr;
 
 #[cfg(feature = "proptest")]
+pub use amm_math::{
+    asymmetric_pool_reserves, constant_product_out, pool_reserves, sqrt_price_x64,
+    swap_hop_sequence, tick_range, PoolReserves, SwapHop, TickRange, MAX_SQRT_RATIO, MAX_TICK,
+    MIN_SQRT_RATIO, MIN_TICK,
+};
+#[cfg(feature = "proptest")]
+pub use auction::{
+    allocate, batch_bid_book, bid_commitment, clearing_price, dutch_auction_params,
+    sealed_bid_commit_reveal, tied_price_bid_book, AuctionRegime, Bid, BidBook, DutchAuctionParams,
+    SealedBidCommitReveal,
+};
+#[cfg(feature = "proptest")]
 pub use authorization::{address_with_nonce, authorization_credential, sequential_nonces};
+#[cfg(feature = "proptest")]
+pub use bls12_381::{
+    bls_g1_point_bytes, bls_g2_point_bytes, bls_msm_batch, bls_scalar_bytes, g1_bytes_n,
+    g2_bytes_n, malformed_bls_point_bytes, scalar_bytes_n, BlsMsmBatch, MalformedBlsPoint,
+    MalformedReason, BLS_G1_COMPRESSED_LEN, BLS_G1_UNCOMPRESSED_LEN, BLS_G2_COMPRESSED_LEN,
+    BLS_G2_UNCOMPRESSED_LEN, BLS_SCALAR_MODULUS,
+};
 #[cfg(feature = "proptest")]
 pub use bridge::{
     bridge_packet, invalid_chain_packet, out_of_order_packet_stream, replayed_packet_stream,
@@ -88,10 +126,43 @@ pub use fixed_point::{
     compound_interest_params, i128_overflow_edge_pair, ray_rate, u256_bytes, wad_amount, RAY, WAD,
 };
 #[cfg(feature = "proptest")]
+pub use footprint_gen::{
+    conflicting_footprint_pair, footprint_spec, ledger_key_spec, oversized_footprint_spec,
+    FootprintSpec, KeyTier, LedgerKeySpec,
+};
+#[cfg(feature = "proptest")]
+pub use governance::{
+    delegation_graph, is_acyclic, proposal_lifecycle_sequence, quorum_boundary_ballot, quorum_met,
+    tally_ballot, voter_weight_distribution, Ballot, BallotOutcome, DelegationEdge,
+    DelegationGraph, ProposalEvent, VoterWeight, WeightDistribution,
+};
+#[cfg(feature = "proptest")]
+pub use lending::{
+    borrow_rate_bps, borrower_position, collateral_value, health_factor_bps, interest_rate_curve,
+    lending_regime, liquidation_bonus_bps, price_shock_trajectory, underwater_position,
+    BorrowerPosition, InterestRateCurve, LendingRegime, PriceShockTrajectory, ShockPattern,
+    HEALTH_FACTOR_SCALE, MAX_LIQUIDATION_BONUS_BPS,
+};
+#[cfg(feature = "proptest")]
+pub use merkle::{
+    build_merkle_proof, build_merkle_root, merkle_claim_case, tampered_merkle_proof,
+    verify_merkle_proof, MerkleClaimCase, MerkleMutation, TamperedMerkleProof, MERKLE_LEAF_COUNTS,
+};
+#[cfg(feature = "proptest")]
 pub use multisig::{multisig_policy, MultisigPolicy, Signer};
+#[cfg(feature = "proptest")]
+pub use orderbook::{
+    crossing_order_book, crossing_order_book_with_spread, limit_order, match_market_order,
+    order_book_event_stream, LimitOrder, OrderBookEvent, OrderBookSnapshot, Side,
+};
 #[cfg(feature = "proptest")]
 pub use payload_fuzz::{
     adversarial_string, bounded_bytes, delimiter_injection_string, domain_label_string, uri_string,
+};
+#[cfg(feature = "proptest")]
+pub use sep41_allowance::{
+    allowance_action_sequence, allowance_grant, boundary_expiring_allowance, AllowanceAction,
+    AllowanceGrant, BOUNDARY_AMOUNTS, BOUNDARY_OFFSETS,
 };
 #[cfg(feature = "proptest")]
 pub use state_machine::{prop_state_machine_test, SorobanStateMachine, SorobanStateMachineRunner};
@@ -135,6 +206,11 @@ pub use tuples::{
     byte_array, byte_array_32, byte_array_64, soroban_tuple_2, soroban_tuple_3, ByteArrayStrategy,
 };
 pub use types::{AddressBytes, AddressType};
+#[cfg(feature = "proptest")]
+pub use vesting::{
+    claim_timestamp_sequence, claimable_amount, revocation_breakdown, revocation_scenario,
+    vested_amount, vesting_schedule, RevocationScenario, VestingSchedule,
+};
 #[cfg(feature = "proptest")]
 pub use xdr::{
     xdr_bytes, xdr_map, xdr_string, xdr_symbol, xdr_val, xdr_value, xdr_vec, XdrBounds, XdrValue,
