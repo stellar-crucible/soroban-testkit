@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "cases": {
+    "mint": {
+      "cpu_insns": 62560,
+      "mem_bytes": 10564
+    },
+    "revoke": {
+      "cpu_insns": 58219,
+      "mem_bytes": 9839
+    }
+  }
+}

@@ -1,6 +1,6 @@
 [package]
-name = "soroban-testkit-example-stableswap"
-description = "Amplified StableSwap pool for pegged assets, with Newton-Raphson invariant solving and ramping amplification"
+name = "soroban-testkit-example-stableswap-amm"
+description = "Amplification-coefficient StableSwap pool for pegged assets"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,6 +1,6 @@
 [package]
 name = "soroban-testkit-example-options-vault"
-description = "European covered call and put options vault with collateralized minting and oracle settlement"
+description = "Collateralized European options with oracle-based settlement"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

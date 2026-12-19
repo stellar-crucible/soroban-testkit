@@ -5,7 +5,7 @@ Soroban-aware property-testing strategies for `proptest`, so generated inputs re
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-generators</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Features</span><span class="tk-spec__value">proptest (default) · arbitrary</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">strategies · contract_struct · xdr · arbitrary · errors · tuples · ttl · storage_tier · cost_model · financial · fixed_point · bridge · payload_fuzz · subscription · state_machine · weighted_fsm</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">strategies · contract_struct · xdr · arbitrary · errors · tuples · ttl · storage_tier · cost_model · financial · fixed_point · bridge · payload_fuzz · subscription · auction · authorization · bls12_381 · amm_math · crypto · differential · executables · footprint_gen · governance · lending · merkle · multisig · orderbook · sep41_allowance · state_machine · strkey · symbol · temporal · vesting · weighted_fsm</span></div>
 </div>
 
 ## Available strategies

@@ -1,6 +1,6 @@
 [package]
-name = "soroban-testkit-example-soulbound"
-description = "Soulbound, non-transferable reputation badge with issuer revocation and expiry"
+name = "soroban-testkit-example-soulbound-badge"
+description = "Issuer-controlled, non-transferable Soroban reputation badges"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
