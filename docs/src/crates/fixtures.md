@@ -1457,6 +1457,22 @@ Mocks live in a thread-local registry keyed by contract address, which suits `#[
 ## Flash-loan borrower harness (`MockFlashBorrower`)
 
 `MockFlashBorrower::register(ctx, mode)` deploys a SEP-41 token, a reentrancy-guarded lender and a borrower configured as `HonestRepay`, `ShortRepay { shortfall }`, `NoRepay`, `ReentrantCallback` or `PanicInCallback`. `callback_record()` exposes the received principal, fee, token and callback count.
+
+## Auth-policy test matrix (`AuthMatrixRunner`)
+
+`AuthMatrixRunner` registers roles (`Admin`, `Guardian`, `User`, `Attacker`) and actions with their exact authorized role sets, runs every action x role pair, and renders a Markdown RBAC matrix with `✅ Allowed`, `🛑 Blocked` and `❌ LEAK` cells.
+
+## Intercepting proxy and fault injection (`InterceptingProxyFixture`)
+
+`InterceptingProxyFixture` forwards calls to a downstream contract while recording method names and argument counts. `fail_on_nth_call(n, code)`, `override_return_once(value)`, and `reset()` configure deterministic faults and verify atomic rollback when a downstream call traps.
+
+## Twin-context A/B comparison (`AbComparisonHarness`)
+
+`AbComparisonHarness` seeds two `TestContext` environments identically, runs the same steps on Contract A and Contract B, compares return values, events, state and budget deltas, and renders a side-by-side equivalence and CPU/memory savings report. `EquivalenceMode::Strict` checks behavior; `BudgetOnly` compares observed state.
+
+## Weird token fixtures (`WeirdTokenSuite`)
+
+`WeirdTokenSuite` registers `FeeOnTransferToken`, `RebasingToken`, `RevertOnZeroToken` and `CappedApprovalToken` with initial balances. `run_weird_token_compatibility_matrix` exercises fee deduction, rebasing, zero-amount reverts and approval caps.
 ## Declarative fixture attribute (`#[testkit_fixture]`)
 
 `#[testkit_fixture(users = 4, ledger = 1000, profile = "testnet")]` injects a configured `ctx: TestContext` into a test function and adds `#[test]` when missing. Supported keys are `users`, `ledger` and `profile` (`local`, `testnet`, `mainnet`); unknown keys or invalid profiles fail at compile time with span diagnostics.
@@ -1464,7 +1480,6 @@ Mocks live in a thread-local registry keyed by contract address, which suits `#[
 ## Liquidity-mining gauge fixture (`MockGaugeFixture`)
 
 `MockGaugeFixture` wraps `MockGauge` with multi-reward-token streams, `set_reward_rate`, `set_gauge_weight`, `fund`, `deplete_rewards`, staking/withdrawals, `claimable`, `claim`, and `snapshot`/`assert_conservation` helpers verifying `claimed + remaining == funded`.
-
 ## Pause / emergency circuit-breaker matrix (`PauseMatrixHarness`)
 
 `PauseMatrixHarness` registers actions that must stop while a contract is paused, actions that must stay open (emergency exits and views), and the pause/unpause triggers. `run()` walks active -> paused -> unpaused and reports leaks (blocked actions that still succeed) and overblocked actions.

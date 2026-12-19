@@ -1,10 +1,13 @@
+pub mod bench_stats;
 pub mod budget;
 pub mod budget_report;
+pub mod call_tree_export;
 pub mod compatibility;
 pub mod conservation;
 pub mod coverage;
 pub mod diagnostic_event;
 pub mod error;
+pub mod error_coverage;
 pub mod flamegraph;
 pub mod footprint;
 pub mod instance_bloat;
@@ -24,7 +27,12 @@ pub mod tracer;
 pub mod ttl;
 pub mod wasm;
 
+pub use bench_stats::{
+    BudgetDistribution, MetricStats, PercentileShift, StatisticalBudgetReport,
+    StatisticalComparison, WelchTest,
+};
 pub use budget_report::{BudgetComparison, DiffStatus, FunctionBudgetDiff};
+pub use call_tree_export::{CallTreeExporter, CallTreeNode, DEFAULT_HOT_THRESHOLD_PERCENT};
 pub use compatibility::{
     CompatibilityAuditor, CompatibilityGrade, CompatibilityScorecard, DeprecationItem,
     DeprecationSeverity, DEFAULT_TARGET_PROTOCOL,
@@ -37,6 +45,9 @@ pub use coverage::{
 pub use diagnostic_event::{
     assert_clean_diagnostics, diagnostic_log, diagnostics_contain_address, DiagnosticEventAuditor,
     DiagnosticEventCategory, DiagnosticEventRecord, DiagnosticEventReport, SensitivePayloadFinding,
+};
+pub use error_coverage::{
+    ErrorCoverageMatrix, ErrorCoverageReport, UndeclaredError, VariantCoverage,
 };
 pub use flamegraph::{FlamegraphHotspot, GasFlamegraphGenerator};
 pub use footprint::{
