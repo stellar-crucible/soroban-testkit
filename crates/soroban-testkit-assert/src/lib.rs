@@ -3,8 +3,10 @@ pub mod auth_tree;
 pub mod balance;
 pub mod budget;
 pub mod budget_diff;
+pub mod budget_ratio;
 pub mod chain;
 pub mod contract_error;
+pub mod event_correlation;
 pub mod events;
 pub mod invocation;
 pub mod panic_msg;
@@ -12,7 +14,9 @@ pub mod payload;
 pub mod regex_matcher;
 pub mod snapshot;
 pub mod storage;
+pub mod storage_namespace;
 pub mod token_conservation;
+pub mod ttl;
 
 pub use auth::{
     assert_auth_invoker_distinct_internal, AuthArgs, AuthMatcher, AuthStrictMatcher,
@@ -26,10 +30,14 @@ pub use balance::{
 pub use budget_diff::{
     measure_invocation_budget, BudgetDiffMatcher, BudgetDiffReport, BudgetDiffViolation,
 };
+pub use budget_ratio::{BudgetRatioBreach, BudgetRatioMatcher, BudgetRatioReport, RatioMetric};
 pub use chain::{AssertChain, ChainReport, ChainStep};
 pub use contract_error::{
     check_contract_error, check_host_error, check_panic_error_code, HostErrorExpectation,
     IntoPanicExpectation, PanicErrorExpectation, ReceivedError, TryCallResult,
+};
+pub use event_correlation::{
+    CorrelatedEvent, CorrelationArity, EventCorrelationMatcher, EventCorrelationReport,
 };
 pub use events::{EventCountBound, EventMatcher, EventSource};
 pub use panic_msg::{
@@ -42,7 +50,12 @@ pub use snapshot::{
     SnapshotOptions,
 };
 pub use storage::{StorageQuotaMatcher, StorageTier, TierInspection, TierQuota};
+pub use storage_namespace::{
+    check_no_orphan_keys, check_storage_keys_match_prefix, NamespaceViolationEntry,
+    StorageNamespaceFailure, StorageNamespaceMatcher,
+};
 pub use token_conservation::{
     resolve_fee_credits, FeeClaim, FeeSettlement, IntoFeeClaim, InvocationConservation,
     TokenConservationReport, TokenConservationTracker,
 };
+pub use ttl::{check_ttl_extended, TtlAssertionFailure, TtlFailureKind, TtlMatcher, TtlSnapshot};
