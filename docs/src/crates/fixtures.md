@@ -4,7 +4,7 @@ A reusable test context inspired by Foundry's `setUp()`: one place to build the 
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-fixtures</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">lib · builder · mock · deterministic_deployer · migration · upgrade · event_indexer · gas_exhaustion · congestion · eviction · protocol_registry · failure_injector</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">lib · builder · mock · deterministic_deployer · migration · upgrade · event_indexer · event_timeline · gas_exhaustion · congestion · eviction · protocol_registry · failure_injector · sac · mock_dex · ledger_seed · archival_restore · twap_oracle · adversarial</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Default</span><span class="tk-spec__value">mock_all_auths on</span></div>
 </div>
 
@@ -1058,6 +1058,102 @@ assert_eq!(latest.unwrap().price, 6_400_000);
 assert_eq!(oracle.client().resolution(), 3_600);
 ```
 
+## LedgerSeed and LedgerSeedLoader
+
+`LedgerSeed` and `LedgerSeedLoader` capture and restore reproducible ledger
+fixtures in a versioned JSON format — including ledger sequence, timestamp,
+protocol version, named accounts, and multi-tier contract storage entries
+(`Instance`, `Persistent`, and `Temporary`):
+
+```rust
+use soroban_testkit_fixtures::{LedgerSeed, LedgerSeedLoader, TestContext};
+
+// Export live context state and contract storage to JSON:
+let seed = LedgerSeed::export_from_context(&ctx, &[("vault", &contract_id)]);
+let json = seed.to_json_string();
+
+// Validate schema version & storage tiers, then rehydrate into a fresh Env:
+let parsed = LedgerSeedLoader::from_json_str(&json)?;
+let rehydrated = LedgerSeedLoader::new().rehydrate(&parsed)?;
+let new_contract = rehydrated.env.register(VaultContract, ());
+rehydrated.apply_contract("vault", &new_contract)?;
+```
+
+Malformed JSON, unsupported `schema_version` values, missing required fields,
+and unrecognized storage tiers return descriptive `LedgerSeedError` variants.
+
+## ArchivalRestoreHarness
+
+`ArchivalRestoreHarness` simulates Soroban state archival semantics across
+ledger-sequence jumps:
+
+- **Persistent (and Instance) entries** move into archived state once the
+  ledger passes their `live_until` threshold, disappear from live contract
+  reads while archived, and restore cleanly with exact state when
+  `restore_key` or `restore_all_persistent` is called.
+- **Temporary entries** vanish permanently once expired; attempting to restore
+  them returns `ArchivalError::TemporaryEntryCannotBeRestored`.
+
+```rust
+use soroban_testkit_fixtures::{ArchivalProtocol, ArchivalRestoreHarness};
+
+let mut harness = ArchivalRestoreHarness::new(&env, &contract_id)
+    .with_protocol(ArchivalProtocol::Protocol22);
+
+let advance = harness.advance_past_expiry(&env, "balance")?;
+assert!(harness.is_archived("balance"));
+
+let event = harness.restore_key(&env, "balance", 500)?;
+println!(
+    "Restored {} bytes at ledger {} for ~{} stroops",
+    event.restored_bytes, event.restored_at_ledger, event.estimated_fee_stroops
+);
+```
+
+## TwapOracleFixture
+
+`TwapOracleFixture` maintains a bounded ring buffer of timestamped price
+observations across `1..N` mock feeds and computes time-weighted average prices
+(`get_twap`) and multi-source medians (`get_median`):
+
+```rust
+use soroban_testkit_fixtures::TwapOracleFixture;
+
+let mut oracle = TwapOracleFixture::with_named_feeds(&["reflector", "pyth", "band"], 32)
+    .with_max_staleness(60);
+
+oracle.push_price_all(1_000, 1_000_000)?;
+oracle.inject_outlier(2, 1_000, 99_999_999)?;
+oracle.assert_median_rejects_outlier(1_000_000, 50);
+
+oracle.inject_flash_spike(&env, 0, 10_000_000, 5, 1_000_000, 5)?;
+oracle.assert_twap_dampens_spike(600, 1_000_000, 10_000_000, 800);
+```
+
+## AdversarialScenarioHarness
+
+`AdversarialScenarioHarness` models `Victim`, `Attacker`, and `Keeper` roles
+and executes structured MEV and griefing scenarios (`sandwich`,
+`first_depositor_donation`, and `dust_griefing`) while tracking per-step token
+balance deltas across every actor:
+
+```rust
+use soroban_testkit_fixtures::AdversarialScenarioHarness;
+
+let harness = AdversarialScenarioHarness::new(env)
+    .track_token("TOKEN_A", |e, addr| pool_client(e).bal_a(addr))
+    .track_token("TOKEN_B", |e, addr| pool_client(e).bal_b(addr));
+
+let report = harness.sandwich(
+    |e, attacker| { /* front-run */ },
+    |e, victim|   { /* victim swap with slippage bound */ },
+    |e, attacker| { /* back-run */ },
+);
+
+// Panics with a formatted step-by-step P&L breakdown if attacker profited:
+report.assert_attack_unprofitable(0);
+```
+
 ## Extending fixtures
 
 Compose `TestContext` into project-specific fixtures so setup is written once per repo:
@@ -1345,3 +1441,328 @@ Arguments arrive encoded as `Val`s in declaration order; `mock::arg::<T>(env, ar
 **Why the interface is declared.** A Soroban host resolves an invocation to an exported function symbol before any contract code runs, and no entry point receives the function name as a value. The SDK therefore cannot expose a contract whose exported functions are decided at runtime. `#[mock_contract]` generates a real contract at compile time and dispatches *inside* it, which keeps the address usable by typed clients, including from the contract under test.
 
 Mocks live in a thread-local registry keyed by contract address, which suits `#[test]` functions; they are not shared between threads.
+
+## Contract factory and protocol suite (`ProtocolSuiteBuilder`)
+
+`ProtocolSuiteBuilder` registers named blueprints, labelled instances with dependencies, ordered post-deploy init hooks and reset hooks. `build()` validates duplicate names and unresolved dependencies before deploying, then returns a `ProtocolSuite` with `address(label)`, `snapshot()`, `restore()` and `reset()`.
+
+## Epoch stepper (`EpochStepper`)
+
+`EpochStepper` advances ledger timestamp and sequence together, supports deterministic clock jitter, `advance_epochs`, `advance_to_epoch`, `advance_to_epoch_boundary_minus` / `_plus`, and per-epoch hook callbacks.
+
+## Governance timelock fixture (`TimelockFixture`)
+
+`TimelockFixture` wraps `MockTimelock` with configurable minimum delay, grace period, proposer set and guardian veto address. Helpers cover `queue`, `try_execute_early`, `advance_and_execute`, `cancel` and proposal status tracking (`Queued`, `Executed`, `Expired`, `Cancelled`).
+
+## Flash-loan borrower harness (`MockFlashBorrower`)
+
+`MockFlashBorrower::register(ctx, mode)` deploys a SEP-41 token, a reentrancy-guarded lender and a borrower configured as `HonestRepay`, `ShortRepay { shortfall }`, `NoRepay`, `ReentrantCallback` or `PanicInCallback`. `callback_record()` exposes the received principal, fee, token and callback count.
+
+## Auth-policy test matrix (`AuthMatrixRunner`)
+
+`AuthMatrixRunner` registers roles (`Admin`, `Guardian`, `User`, `Attacker`) and actions with their exact authorized role sets, runs every action x role pair, and renders a Markdown RBAC matrix with `✅ Allowed`, `🛑 Blocked` and `❌ LEAK` cells.
+
+## Intercepting proxy and fault injection (`InterceptingProxyFixture`)
+
+`InterceptingProxyFixture` forwards calls to a downstream contract while recording method names and argument counts. `fail_on_nth_call(n, code)`, `override_return_once(value)`, and `reset()` configure deterministic faults and verify atomic rollback when a downstream call traps.
+
+## Twin-context A/B comparison (`AbComparisonHarness`)
+
+`AbComparisonHarness` seeds two `TestContext` environments identically, runs the same steps on Contract A and Contract B, compares return values, events, state and budget deltas, and renders a side-by-side equivalence and CPU/memory savings report. `EquivalenceMode::Strict` checks behavior; `BudgetOnly` compares observed state.
+
+## Weird token fixtures (`WeirdTokenSuite`)
+
+`WeirdTokenSuite` registers `FeeOnTransferToken`, `RebasingToken`, `RevertOnZeroToken` and `CappedApprovalToken` with initial balances. `run_weird_token_compatibility_matrix` exercises fee deduction, rebasing, zero-amount reverts and approval caps.
+## Declarative fixture attribute (`#[testkit_fixture]`)
+
+`#[testkit_fixture(users = 4, ledger = 1000, profile = "testnet")]` injects a configured `ctx: TestContext` into a test function and adds `#[test]` when missing. Supported keys are `users`, `ledger` and `profile` (`local`, `testnet`, `mainnet`); unknown keys or invalid profiles fail at compile time with span diagnostics.
+
+## Liquidity-mining gauge fixture (`MockGaugeFixture`)
+
+`MockGaugeFixture` wraps `MockGauge` with multi-reward-token streams, `set_reward_rate`, `set_gauge_weight`, `fund`, `deplete_rewards`, staking/withdrawals, `claimable`, `claim`, and `snapshot`/`assert_conservation` helpers verifying `claimed + remaining == funded`.
+## Pause / emergency circuit-breaker matrix (`PauseMatrixHarness`)
+
+`PauseMatrixHarness` registers actions that must stop while a contract is paused, actions that must stay open (emergency exits and views), and the pause/unpause triggers. `run()` walks active -> paused -> unpaused and reports leaks (blocked actions that still succeed) and overblocked actions.
+
+```rust
+use soroban_testkit_fixtures::{PauseMatrixHarness, PausableContract, PausableContractClient};
+```
+
+## Deterministic signature bundles (`SignatureBundleFixture`)
+
+`SignatureBundleFixture::deterministic(ed25519, secp256k1)` derives stable Ed25519 and Secp256k1 signer cohorts, signs domain-separated payloads, and exposes `BytesN` conversion helpers. Tamper helpers (`corrupt_signature`, `malleate_s`, `swap_*_signer`, `duplicate_*_signer`, `truncate_*_quorum`) produce negative-test bundles.
+
+## Declarative table runner (`TableTestRunner` / `TestCaseSpec`)
+
+`TableTestRunner::from_json` loads test rows with `name`, `setup_state`, `caller`, `args`, `expect_ok`, `expect_err_code` and `max_cpu`. Every row runs in its own `TestContext`; failures are collected in a `TableTestReport` instead of aborting, and `filter_prefix` limits execution to matching names.
+
+## Storage pressure fixture (`StoragePressureFixture`)
+
+`StoragePressureFixture` seeds entries calibrated to 1 KiB, 16 KiB, 48 KiB, 63 KiB and 64 KiB+ XDR targets, measures read/write CPU and memory overhead, and reports entries above a configured safe ceiling.
+
+## Stellar Asset Contract (SAC) fixture suite
+
+`SacFixture`, `SacFixtureBuilder`, and `SacRegistry` wrap real SEP-41 Stellar Asset Contracts on `Env` with configurable admin, decimals, initial funded accounts, clawback, trustline freeze/unfreeze, and balance snapshots:
+
+```rust
+use soroban_testkit_fixtures::{SacFixture, TestContextBuilder};
+
+let ctx = TestContextBuilder::new().with_users(2).build();
+let alice = ctx.user(0).clone();
+let bob = ctx.user(1).clone();
+
+let mut registry = ctx.sac_registry();
+registry.register_asset("USDC", 6, &[(alice.clone(), 50_000), (bob.clone(), 0)]);
+registry.register_asset("XLM", 7, &[(alice.clone(), 100_000), (bob.clone(), 25_000)]);
+registry.register_asset("EURC", 6, &[(bob.clone(), 10_000), (alice.clone(), 0)]);
+
+let usdc = registry.asset("USDC");
+let guard = usdc.balance_delta_guard();
+let verifier = usdc.conservation_verifier();
+
+usdc.transfer(&alice, &bob, 15_000);
+guard.assert_delta(&alice, -15_000);
+guard.assert_delta(&bob, 15_000);
+verifier.assert_conserved();
+```
+
+Admin and trustline helpers:
+
+| Method | Action |
+|--------|--------|
+| `mint(&to, amount)` / `burn(&from, amount)` | Mint or burn tokens |
+| `clawback(&from, amount)` | Admin clawback from a holder |
+| `set_authorized(&acct, bool)` / `freeze(&acct)` / `unfreeze(&acct)` | Toggle trustline authorization (frozen accounts reject transfers) |
+| `approve(&from, &spender, amount, exp)` / `transfer_from(...)` | Allowance flows |
+| `snapshot()` / `registry.snapshot_all()` | Capture all tracked holder balances in one call |
+| `balance_delta_guard()` / `conservation_verifier()` | Integrate with `BalanceDeltaGuard` and `ConservationVerifier` |
+
+## Multi-contract event timeline pretty-printer
+
+`AddressBook` and `EventTimelinePrinter` turn raw `env.events().all()` output into chronological ASCII and Markdown tables with human-readable aliases (`Pool`, `Vault`, `Alice`, `Liquidator`) substituted into the emitting contract column, topics, and decoded payloads:
+
+```rust
+use soroban_testkit_fixtures::{AddressBook, EventTimelinePrinter};
+
+let mut book = AddressBook::new();
+book.register("Pool", &pool_id)
+    .register("Vault", &vault_id)
+    .register("Alice", &alice);
+
+let mut printer = EventTimelinePrinter::new(&env).with_address_book(book);
+pool_client.route_deposit(&vault_id, &alice, &5_000);
+printer.record_invocation();
+
+println!("{}", printer.render_ascii());
+println!("{}", printer.render_markdown());
+```
+
+Filter diagnostics before rendering with `.filter_contract("Vault")`, `.filter_topic("liquidate")`, or `.filter_invocation_window(0, 1)`. Any address not registered in `AddressBook` falls back to an abbreviated strkey (`XXXX..YYYY`).
+
+## Mock DEX router & liquidity pool fixture
+
+`MockDexFixture` deploys `MockDexContract` — a constant-product (`x * y = k`) AMM pool with configurable fee basis points, initial reserves, slippage protection, runtime reserve shocks, liquidity dry-up injection, and swap/slippage history tracking:
+
+```rust
+use soroban_testkit_fixtures::{MockDexError, MockDexFixture, TestContextBuilder};
+
+let ctx = TestContextBuilder::new().with_users(1).build();
+let mut dex = MockDexFixture::builder(&ctx.env)
+    .initial_reserves(1_000_000, 1_000_000)
+    .fee_bps(30)
+    .build();
+
+let token_a = dex.token_a().clone();
+let quoted = dex.quote_out(&token_a, 10_000).unwrap();
+let out = dex.swap_exact_in(ctx.user(0), &token_a, 10_000, quoted).unwrap();
+assert_eq!(out, quoted);
+assert_eq!(dex.swap_count(), 1);
+
+// Simulate a reserve shock to test slippage protection
+dex.set_reserves(1_000_000, 200_000);
+assert_eq!(
+    dex.swap_exact_in(ctx.user(0), &token_a, 50_000, 40_000),
+    Err(MockDexError::SlippageExceeded)
+);
+
+// Inject liquidity dry-up
+dex.set_liquidity_dry_up(true);
+assert_eq!(dex.quote_out(&token_a, 1_000), Err(MockDexError::LiquidityDryUp));
+```
+
+Enable `.with_token_settlement(true)` and pass `SacFixture` addresses to `token_a` / `token_b` when tests require real SEP-41 token transfers alongside constant-product accounting. Inspect `dex.swap_history()`, `dex.cumulative_slippage_bps()`, and `dex.cumulative_price_impact_bps()` after multi-swap workflows.
+
+## Actor pools and seeded schedules (`ActorPool`, `DeterministicScheduler`)
+
+Protocol bugs tend to need many users acting in an order nobody planned.
+`ActorPool` creates named cohorts of addresses and keeps an address book;
+`DeterministicScheduler` draws a multi-round schedule from one 64-bit seed and
+runs it, moving the ledger between rounds and checking invariants after each.
+
+```rust
+use soroban_testkit_fixtures::{ActorPool, DeterministicScheduler, TestContext};
+
+let ctx = TestContext::new();
+let usdc = ctx.env.register_stellar_asset_contract_v2(ctx.admin.clone()).address();
+let pool = ActorPool::new(&ctx.env)
+    .with_funded_role("lp", 10, &usdc, 1_000_000)
+    .with_funded_role("trader", 20, &usdc, 10_000);
+
+let report = DeterministicScheduler::new(0x5EED)
+    .rounds(50)
+    .actions_per_round(20)
+    .with_actions(&["swap", "add_liquidity", "remove_liquidity"])
+    .time_step(5, 3_600)   // seconds after each round
+    .ledger_step(1, 720)   // ledgers after each round
+    .with_invariant("k never decreases", |env, round| check_k(env, round))
+    .run(&ctx.env, &pool, |step| {
+        let amount = step.random_amount(1, 5_000);
+        match step.action {
+            "swap" => amm.try_swap(&step.actor.address, &amount).map(|_| ()).map_err(|e| format!("{e:?}")),
+            _ => Ok(()),
+        }
+    });
+report.assert_ok();
+```
+
+**The pool.** `with_role(name, count)` adds `count` generated addresses labelled
+`name#0`, `name#1`, …; `role(name)`, `members(name)` and `actor(name, i)` look
+them up, `label_of(&address)` turns an address back into its label for readable
+assertion messages, and `register_users(&mut ctx)` appends them to
+`ctx.users`. `fund_role`, `fund_all` and `with_funded_role` mint through
+`StellarAssetClient`, so the token must be a Stellar Asset Contract and auths
+must be mocked; every funding call is listed by `funding()`.
+
+**Determinism.** `plan(&pool)` draws the whole schedule before anything runs:
+each step's actor (uniformly from every role, or from `with_roles(&[..])`) and
+action name, and each round's clock and sequence step. `run` executes that
+plan, so whether an action succeeds never changes what is picked later. Each
+step also gets its own generator, `step.random_u64()`, `random_range`,
+`random_amount` and `counterparty(role)`, seeded from the seed, round and step.
+The same seed therefore replays the same actors, actions, order, amounts and
+ledger steps, and `report.trace()` gives one line per step to diff two runs.
+
+**Outcomes.** An action returns `Err(reason)` for a rejection the protocol is
+allowed to make; it is counted in that round's `RoundMetrics::rejected` and
+the schedule continues. A panic inside an action, or an invariant returning
+`Err`, stops the run. `ScheduleReport::failure` says where, and its message
+ends with the replay instruction, for example
+`invariant `k never decreases` failed after round 17: ... (replay with DeterministicScheduler::new(0x5eed))`.
+`assert_ok()` panics with that message.
+
+| `RoundMetrics` field | Meaning |
+| --- | --- |
+| `round`, `timestamp`, `sequence` | which round, and the ledger clock while it ran |
+| `actions`, `succeeded`, `rejected` | how many steps ran and how they ended |
+| `per_role`, `per_action` | step counts per role and per action name |
+| `rejections` | `label action: reason` for every rejected step |
+| `step` | the clock and sequence step taken after the round |
+
+## Cross-chain relayer and Merkle proofs (`MockRelayerFixture`, `MerkleTreeFixture`)
+
+Contracts that accept bridged messages check that a message is included under
+a root and that enough validators signed the root. These fixtures build both,
+plus the broken variants an attacker would send.
+
+```rust
+use soroban_sdk::{Bytes, Env};
+use soroban_testkit_fixtures::{BridgeError, MerkleTreeFixture, MockBridgeReceiverClient, MockRelayerFixture};
+
+let env = Env::default();
+let mut relayer = MockRelayerFixture::new(&env, 7, 5); // 5-of-7 Ed25519 validators
+relayer.queue(1, Bytes::from_slice(&env, b"mint 100 to alice"));
+relayer.queue(1, Bytes::from_slice(&env, b"mint 7 to bob"));
+let batch = relayer.seal_batch(); // root, attestation and one packet per message
+
+let packet = &batch.packets[1];
+let bridge = MockBridgeReceiverClient::new(&env, &relayer.register_receiver()); // or your own contract
+bridge.receive(&packet.message, &packet.proof, &batch.attestation);
+
+// Attacks
+let replay = relayer.replay(packet);
+let wrong_sibling = MerkleTreeFixture::corrupt_sibling(&env, &packet.proof, 0);
+let truncated = MerkleTreeFixture::truncate(&packet.proof);
+let mut altered = packet.message.clone();
+altered.payload = MerkleTreeFixture::flip_leaf(&env, &altered.payload);
+let short = relayer.attest_with(batch.attestation.batch_id, &batch.attestation.root, &[0, 1]);
+```
+
+**Trees.** `MerkleTreeFixture::new(&env, &leaves)` (also `from_slices`,
+`from_messages`, `from_leaf_hashes`) builds a SHA-256 tree with the host's
+`env.crypto().sha256`. Leaves hash as `sha256(0x00 || data)` and nodes as
+`sha256(0x01 || min(a, b) || max(a, b))`; an unpaired node is promoted rather
+than duplicated. `proof(i)` returns the siblings from leaf to root as
+`Vec<BytesN<32>>`, with no direction flags because pairs are sorted, and
+`verify_proof(&env, &root, &leaf, &proof)` folds it back. Every leaf of every
+tree from 1 to 64 leaves is checked by the crate's tests, and so is rejection of
+each tampered form.
+
+**Validators.** `MockRelayerFixture::new(&env, n, m)` derives `n` Ed25519
+keypairs from a fixed seed (`with_seed` changes it), so a failing test replays
+with the same keys. Validators sign `attestation_digest(batch_id, root)`:
+`sha256("soroban-testkit/bridge-attestation" || batch_id || root)`, binding the
+batch id so a signature cannot be moved to another batch. `seal_batch()` signs
+with validators `0..m`; `seal_batch_signed_by(&[..])` and `attest_with` pick the
+signers, including too few or repeated ones. `verify_attestation` and
+`valid_signers` check an attestation off-chain without trapping.
+
+**Nonces and replay.** `queue(chain, payload)` numbers messages per source
+chain from 1. `queue_with_nonce` reuses or skips a nonce on purpose, and
+`replay(&packet)` returns an identical packet.
+
+**Reference receiver.** `relayer.register_receiver()` deploys
+`MockBridgeReceiver` trusting the relayer's keys and threshold and returns its
+address; wrap it in `MockBridgeReceiverClient::new(&env, &address)`. Its `receive`
+checks signers, quorum, inclusion and replay in that order and returns
+`BridgeError::{UnknownValidator, DuplicateSigner, QuorumNotMet, InvalidProof, NonceReplayed}`.
+A signature that does not verify traps the call, because Soroban's
+`ed25519_verify` has no boolean form, so `try_receive` returns a host error for
+it. Use the receiver to see each defence fire, or run the same packets
+against your own bridge contract and compare.
+
+## Mock yield strategies for vault aggregators (`MockYieldStrategyFixture`)
+
+An aggregator spreads deposits over strategies that earn, lose, or will not
+give liquidity back on demand. `MockYieldStrategy` is an ERC-4626-style
+strategy over one SEP-41 token, with test controls for each of those, and
+`MockYieldStrategyFixture` registers any number of them on one environment.
+
+```rust
+use soroban_testkit_fixtures::{MockYieldStrategyFixture, TestContext, YieldProfile, SECONDS_PER_YEAR};
+
+let ctx = TestContext::new();
+let mut strategies = MockYieldStrategyFixture::new(&ctx.env); // or ::with_token(&env, sac)
+let stable = strategies.register("stable", YieldProfile::new(400, 0));     // 4% APY, never slashed
+let degen = strategies.register("degen", YieldProfile::new(2_500, 3_000)); // 25% APY, 30% slash
+strategies.mint(&aggregator, 10_000);
+
+aggregator_client.rebalance(&soroban_sdk::vec![&ctx.env, stable, degen]);
+
+strategies.advance_epoch(SECONDS_PER_YEAR / 12); // a month of each strategy's APY
+strategies.slash("degen");                       // its profile's 30% loss
+strategies.set_withdrawal_cap("stable", Some(500));
+
+assert_eq!(strategies.accounting("degen").lost, /* ... */);
+strategies.assert_conserved("degen");
+```
+
+| Contract function | Behaviour |
+| --- | --- |
+| `deposit(from, assets) -> shares` | moves tokens in; mints `assets * total_shares / total_assets`, rounded down (1:1 for the first deposit) |
+| `withdraw(owner, to, assets) -> shares` | moves tokens out; burns shares rounded up; fails with `WithdrawalCapExceeded` above the cap and `InsufficientShares` above the owner's balance |
+| `total_assets`, `total_shares`, `shares_of`, `convert_to_assets`, `convert_to_shares` | ERC-4626 views; assets are the strategy's token balance |
+| `max_withdraw(owner)` | the owner's assets, limited by the cap: what an aggregator should ask for |
+| `accrue_yield_bps(bps)` / `accrue_yield(amount)` | test control: pull a gain from the yield source; recorded as harvested |
+| `simulate_loss_bps(bps)` / `simulate_loss(amount)` | test control: send a loss to the loss sink; recorded as lost; above 10 000 bps is `InvalidBps` |
+| `set_withdrawal_cap(Option<i128>)` | test control: limit each withdrawal, or lift the limit |
+| `accounting()` | cumulative `deposited`, `withdrawn`, `harvested`, `lost` |
+
+Gains and losses move real tokens, so every holder's shares reprice at once
+and the aggregator sees exactly what a token balance shows. The fixture mints
+the gain to the yield source before each accrual, which needs a Stellar Asset
+Contract and mocked auths. `advance_epoch(seconds)` moves the ledger clock and
+accrues each strategy's pro-rata APY in registration order. A strategy whose
+shares are backed by nothing after a 100% loss refuses deposits with
+`StrategyWipedOut`. `assert_conserved(name)` checks
+`total_assets == deposited - withdrawn + harvested - lost`, which only breaks
+when tokens reach the strategy some other way, such as a direct transfer.

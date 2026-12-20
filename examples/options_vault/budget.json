@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "cases": {
+    "create_series": {
+      "cpu_insns": 228795,
+      "mem_bytes": 39503
+    },
+    "mint_option": {
+      "cpu_insns": 255716,
+      "mem_bytes": 42946
+    },
+    "set_oracle_price": {
+      "cpu_insns": 88537,
+      "mem_bytes": 18348
+    },
+    "settle": {
+      "cpu_insns": 392762,
+      "mem_bytes": 61824
+    }
+  }
+}

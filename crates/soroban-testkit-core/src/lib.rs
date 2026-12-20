@@ -1,10 +1,13 @@
+pub mod bench_stats;
 pub mod budget;
 pub mod budget_report;
+pub mod call_tree_export;
 pub mod compatibility;
 pub mod conservation;
 pub mod coverage;
 pub mod diagnostic_event;
 pub mod error;
+pub mod error_coverage;
 pub mod flamegraph;
 pub mod footprint;
 pub mod instance_bloat;
@@ -15,13 +18,23 @@ pub mod namespace_auditor;
 pub mod profiler;
 pub mod reentrancy;
 pub mod stack_depth;
+pub mod state_hasher;
 pub mod storage;
 pub mod storage_fragmentation;
+
+#[doc(hidden)]
+pub use serde_json;
 pub mod tracer;
 pub mod ttl;
 pub mod wasm;
+pub mod xdr_size_profiler;
 
+pub use bench_stats::{
+    BudgetDistribution, MetricStats, PercentileShift, StatisticalBudgetReport,
+    StatisticalComparison, WelchTest,
+};
 pub use budget_report::{BudgetComparison, DiffStatus, FunctionBudgetDiff};
+pub use call_tree_export::{CallTreeExporter, CallTreeNode, DEFAULT_HOT_THRESHOLD_PERCENT};
 pub use compatibility::{
     CompatibilityAuditor, CompatibilityGrade, CompatibilityScorecard, DeprecationItem,
     DeprecationSeverity, DEFAULT_TARGET_PROTOCOL,
@@ -34,6 +47,9 @@ pub use coverage::{
 pub use diagnostic_event::{
     assert_clean_diagnostics, diagnostic_log, diagnostics_contain_address, DiagnosticEventAuditor,
     DiagnosticEventCategory, DiagnosticEventRecord, DiagnosticEventReport, SensitivePayloadFinding,
+};
+pub use error_coverage::{
+    ErrorCoverageMatrix, ErrorCoverageReport, UndeclaredError, VariantCoverage,
 };
 pub use flamegraph::{FlamegraphHotspot, GasFlamegraphGenerator};
 pub use footprint::{
@@ -56,6 +72,10 @@ pub use stack_depth::{
     CallFrame, StackDepthAuditor, StackDepthBreach, DEFAULT_WARNING_THRESHOLD,
     HOST_CALL_STACK_LIMIT,
 };
+pub use state_hasher::{
+    diff_roots, ContractRef, HashOptions, LedgerStateHasher, LedgerStateSnapshot, StateChange,
+    StateChangeKind, StateDiff, StateEntry,
+};
 pub use storage::{assert_storage_tier, StorageTier};
 pub use storage_fragmentation::{
     ConsolidationOpportunity, FragmentationReport, StorageEntryMetrics,
@@ -63,3 +83,7 @@ pub use storage_fragmentation::{
 };
 pub use tracer::{CallOutcome, CallTracer, TraceFrame};
 pub use ttl::{RentThresholds, TtlExtension, TtlInspector, TtlStatus};
+pub use xdr_size_profiler::{
+    xdr_size, FieldSize, HintKind, LayoutComparison, PackingHint, SizeProfile, XdrSizeProfiler,
+    DEFAULT_MAX_KEY_LEN, LEDGERS_PER_YEAR,
+};
