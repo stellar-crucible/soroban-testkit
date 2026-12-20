@@ -39,6 +39,8 @@ pub mod insurance;
 #[cfg(feature = "proptest")]
 pub mod lending;
 #[cfg(feature = "proptest")]
+pub mod liquid_staking;
+#[cfg(feature = "proptest")]
 pub mod merkle;
 #[cfg(feature = "proptest")]
 pub mod multisig;
@@ -152,6 +154,12 @@ pub use lending::{
     lending_regime, liquidation_bonus_bps, price_shock_trajectory, underwater_position,
     BorrowerPosition, InterestRateCurve, LendingRegime, PriceShockTrajectory, ShockPattern,
     HEALTH_FACTOR_SCALE, MAX_LIQUIDATION_BONUS_BPS,
+};
+#[cfg(feature = "proptest")]
+pub use liquid_staking::{
+    exchange_rate_shock, lst_action_sequence, lst_test_scenario, shares_for_deposit,
+    shocked_underlying, slashed_amount, unbonding_lifecycle, LstAction, LstLedger, UnbondRequest,
+    BPS_DENOMINATOR, EXCHANGE_RATE_SCALE, MAX_ACTIONS, MIN_ACTIONS,
 };
 #[cfg(feature = "proptest")]
 pub use merkle::{
