@@ -6,7 +6,7 @@
 
 use proptest::prelude::*;
 use soroban_sdk::xdr::{
-    ScAddress, ScVal, ScVec, ScSymbol, Uint256, VecM, Hash,
+    ScAddress, ScVal, ScVec, ScSymbol, Uint256, VecM,
 };
 use soroban_sdk::{AuthEntry, AuthPermission, AuthAllow, Env, Predication, Function, ContractId, AccountId,
     PublicKey, Address};
@@ -74,7 +74,9 @@ pub fn valid_auth_tree(max_depth: u32) -> impl Strategy<Value = Vec<AuthEntry>> 
                         },
                         auth: AuthPermission {
                             address: Address::Account(
-                                AccountId(PublicKey::PublicTypeEd25519(Uint256([0u8; 32])))
+                                AccountId(PublicKey::PublicTypeEd25519(Uint256([
+                                    0u8; 32,
+                                ]))),
                             ),
                             allowance: AuthAllow {
                                 nonce: depth as u64, // Depth-based nonce for shrinking
@@ -130,7 +132,7 @@ pub fn spoofed_sub_invocation_tree() -> impl Strategy<Value = Vec<AuthEntry>> {
                             auth: AuthPermission {
                                 address: Address::Account(
                                     AccountId(PublicKey::PublicTypeEd25519(Uint256([
-                                        0u8; 32
+                                        0u8; 32,
                                     ]))),
                                 ),
                                 allowance: AuthAllow {
@@ -167,7 +169,7 @@ pub fn spoofed_sub_invocation_tree() -> impl Strategy<Value = Vec<AuthEntry>> {
                             auth: AuthPermission {
                                 address: Address::Account(
                                     AccountId(PublicKey::PublicTypeEd25519(Uint256([
-                                        0u8; 32
+                                        0u8; 32,
                                     ]))),
                                 ),
                                 allowance: AuthAllow {

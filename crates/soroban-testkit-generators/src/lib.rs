@@ -1,5 +1,4 @@
 pub mod event_fuzz;
-pub mod event_stream;
 pub mod types;
 
 #[cfg(feature = "arbitrary")]
@@ -18,15 +17,11 @@ pub mod bridge;
 #[cfg(feature = "proptest")]
 pub mod contract_struct;
 #[cfg(feature = "proptest")]
-pub mod auth_tree_gen;
-#[cfg(feature = "proptest")]
 pub mod cost_model;
 #[cfg(feature = "proptest")]
 pub mod crypto;
 #[cfg(feature = "proptest")]
 pub mod differential;
-#[cfg(feature = "proptest")]
-pub mod prediction_market;
 #[cfg(feature = "proptest")]
 pub mod errors;
 #[cfg(feature = "proptest")]
@@ -34,14 +29,17 @@ pub mod executables;
 #[cfg(feature = "proptest")]
 pub mod financial;
 #[cfg(feature = "proptest")]
-pub mod liquid_staking;
 pub mod fixed_point;
 #[cfg(feature = "proptest")]
 pub mod footprint_gen;
 #[cfg(feature = "proptest")]
 pub mod governance;
 #[cfg(feature = "proptest")]
+pub mod insurance;
+#[cfg(feature = "proptest")]
 pub mod lending;
+#[cfg(feature = "proptest")]
+pub mod liquid_staking;
 #[cfg(feature = "proptest")]
 pub mod merkle;
 #[cfg(feature = "proptest")]
@@ -90,12 +88,6 @@ pub use auction::{
 };
 #[cfg(feature = "proptest")]
 pub use authorization::{address_with_nonce, authorization_credential, sequential_nonces};
-
-#[cfg(feature = "proptest")]
-pub use event_stream::{synthetic_event_spec, correlated_event_stream, interleaved_multi_contract_events};
-
-#[cfg(feature = "proptest")]
-pub use auth_tree_gen::{valid_auth_tree, spoofed_sub_invocation_tree, mismatched_nonce_auth_entry, correlated_auth_tree};
 #[cfg(feature = "proptest")]
 pub use bls12_381::{
     bls_g1_point_bytes, bls_g2_point_bytes, bls_msm_batch, bls_scalar_bytes, g1_bytes_n,
@@ -136,12 +128,6 @@ pub use financial::{
     stroop_amount, stroop_boundaries, MAX_BASIS_POINTS, MAX_TOKEN_SUPPLY, STROOPS_PER_UNIT,
 };
 #[cfg(feature = "proptest")]
-pub use prediction_market::{
-    lmsr_liquidity_params, market_trade_sequence, outcome_resolution, market_test_scenario,
-};
-#[cfg(feature = "proptest")]
-pub use liquid_staking::{
-    exchange_rate_shock, lst_action_sequence, lst_test_scenario,
 pub use fixed_point::{
     compound_interest_params, i128_overflow_edge_pair, ray_rate, u256_bytes, wad_amount, RAY, WAD,
 };
@@ -157,11 +143,23 @@ pub use governance::{
     DelegationGraph, ProposalEvent, VoterWeight, WeightDistribution,
 };
 #[cfg(feature = "proptest")]
+pub use insurance::{
+    claim_wave, cover_policy, settle_claim_wave, underwriter_stake_sequence, Claim, ClaimPayout,
+    ClaimRegime, ClaimSettlement, ClaimWave, CoverPolicy, StakeAction, UnderwriterStakeSequence,
+    MAX_CLAIMS_PER_WAVE, MAX_STAKE_ACTIONS, MIN_CLAIM_WAVE_POLICIES,
+};
+#[cfg(feature = "proptest")]
 pub use lending::{
     borrow_rate_bps, borrower_position, collateral_value, health_factor_bps, interest_rate_curve,
     lending_regime, liquidation_bonus_bps, price_shock_trajectory, underwater_position,
     BorrowerPosition, InterestRateCurve, LendingRegime, PriceShockTrajectory, ShockPattern,
     HEALTH_FACTOR_SCALE, MAX_LIQUIDATION_BONUS_BPS,
+};
+#[cfg(feature = "proptest")]
+pub use liquid_staking::{
+    exchange_rate_shock, lst_action_sequence, lst_test_scenario, shares_for_deposit,
+    shocked_underlying, slashed_amount, unbonding_lifecycle, LstAction, LstLedger, UnbondRequest,
+    BPS_DENOMINATOR, EXCHANGE_RATE_SCALE, MAX_ACTIONS, MIN_ACTIONS,
 };
 #[cfg(feature = "proptest")]
 pub use merkle::{
