@@ -6,11 +6,20 @@
 //! agree on what a valid token amount, ledger sequence, timestamp or address
 //! is, whichever of the two features a crate turns on.
 
+use proptest::arbitrary::{Arbitrary};
+use soroban_sdk::xdr::{AccountId, ContractId, Hash, PublicKey, ScAddress, Uint256};
+use soroban_sdk::{Address, Env, TryFromVal as _};
+
 use soroban_sdk::xdr::{AccountId, ContractId, Hash, PublicKey, ScAddress, Uint256};
 use soroban_sdk::{Address, Env, TryFromVal as _};
 
 /// Largest token amount a generator produces: 10^15 stroops-style units.
 pub const TOKEN_AMOUNT_MAX: i128 = 1_000_000_000_000_000;
+
+/// Maximum number of actions in a sequence.
+pub const MAX_ACTIONS: usize = 8;
+/// Minimum actions in a sequence.
+pub const MIN_ACTIONS: usize = 3;
 
 /// Smallest ledger sequence a generator produces. Sequence zero never closes.
 pub const LEDGER_SEQUENCE_MIN: u32 = 1;
@@ -98,5 +107,16 @@ impl From<AddressBytes> for ScAddress {
             ))),
             AddressType::Contract => ScAddress::Contract(ContractId(Hash(address.bytes))),
         }
+    }
+}
+
+impl<'a> Arbitrary<'a> for AddressBytes {
+    fn arbitrary(u: &mut Unstructured<'a>) -> std::result::Result<Self> {
+        let address_type = match u.arbitrary()? {
+            0 => AddressType::Account,
+            _ => AddressType::Contract,
+        };
+        let bytes: [u8; 32] = u.arbitrary()?;
+        Ok(AddressBytes::new(address_type, bytes))
     }
 }

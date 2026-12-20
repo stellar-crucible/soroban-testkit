@@ -5,10 +5,8 @@
 //! prediction-market smart contracts and indexers.
 
 use proptest::prelude::*;
-use soroban_sdk::xdr::{
-    ScVal, ScVec, ScSymbol, Uint256, VecM,
-};
-use soroban_sdk::{Env, Asset, AssetCode, Address};
+use soroban_sdk::xdr::{ScVal, ScVec, ScSymbol, Uint256, VecM};
+use soroban_sdk::{Env, Address};
 
 use crate::types::AddressBytes;
 use crate::strategies::{token_amount, sc_address};
@@ -30,14 +28,14 @@ pub enum Outcome {
 }
 
 /// Generates LMSR liquidity parameters.
-///
 /// Controls the constant product parameter that determines how prices move
 /// with trade size. Shrinks toward minimal liquidity (higher price impact).
 #[cfg(feature = "proptest")]
 pub fn lmsr_liquidity_params() -> impl Strategy<Value = (i128, i128)> {
     // LMSR parameter: alpha controls the price impact
     // Typical values: small alpha = high price impact, large alpha = low price impact
-    let alphas: Vec<i128> = vec![
+    // Use static selection with `'static` data
+    let alphas: &'static [i128] = &[
         1,
         10,
         100,
@@ -47,7 +45,7 @@ pub fn lmsr_liquidity_params() -> impl Strategy<Value = (i128, i128)> {
         MAX_TRADE_SIZE / 2,
         MAX_TRADE_SIZE,
     ];
-    let alpha = proptest::sample::select(&alphas);
+    let alpha = proptest::sample::select(alphas);
 
     let total_shares: i128 = 1_000_000_000_000; // 1 billion total shares
 
@@ -60,48 +58,61 @@ pub fn lmsr_liquidity_params() -> impl Strategy<Value = (i128, i128)> {
 }
 
 /// Generates a market trade sequence of length `len`.
-///
 /// Produces realistic buy/sell/merge sequences with dust and whale trade sizing.
 /// Shrinks failing sequences cleanly to minimal trade + resolve counterexamples.
 #[cfg(feature = "proptest")]
 pub fn market_trade_sequence(len: usize) -> impl Strategy<Value = Vec<MarketTrade>> {
     let len = len.max(1).min(MAX_TRADES);
 
-    // Define trade types
-    let trade_types = ["buy", "sell", "merge"];
+    // Define trade types as &'static str slice for sample::select
+    const TRADE_TYPES: &[&str] = &["buy", "sell", "merge"];
 
-    (
-        // Number of trades
-        any::<u32>().prop_map(|n| n as usize % len + 1),
-        // Generate trades
-        prop::collection::vec(
-            (
-                // Trade type
-                prop::sample::select(&trade_types),
-                // Trade size - biased toward boundaries and extremes
-                any::<i128>().prop_map(|s| {
-                    let abs = s.abs();
-                    // 70% chance of boundary-like size, 30% random
-                    if abs <= 10 {
-                        // Small/trade sizes
-                        if any::<bool>() { abs } else { 0 }
-                    } else if abs <= 1_000 {
-                        // Medium sizes
-                        if any::<bool>() { abs } else { 1 }
+    // Generate trade type using static selection - this is `'static` so select works
+    let trade_type: &str = proptest::sample::select(TRADE_TYPES);
+
+    // Generate number of trades
+    let num_trades = any::<u32>().prop_map(|n| n as usize % len + 1);
+
+    // Generate trades
+    prop::collection::vec(
+        (
+            // Trade type - cloned from static array
+            trade_type.to_string(),
+            // Trade size - biased toward boundaries and extremes
+            any::<i128>().prop_map(|s| {
+                let abs = s.abs();
+                // 70% chance of boundary-like size, 30% random
+                if abs <= 10 {
+                    // Small/trade sizes - 70% chance of using the absolute value, 30% chance of 0
+                    if any::<bool>() {
+                        abs
                     } else {
-                        // Large/whale sizes
-                        if any::<bool>() { abs } else { MAX_TRADE_SIZE }
+                        0
                     }
-                }),
-                // Outcome associated with the trade
-                prop::sample::select(&[Outcome::Yes, Outcome::No, Outcome::Invalid]),
-                // Timestamp - recent ledger sequences
-                any::<u32>().prop_map(|s| s % 10_000_000),
-            ),
-            1..=len,
+                } else if abs <= 1_000 {
+                    // Medium sizes
+                    if any::<bool>() {
+                        abs
+                    } else {
+                        1
+                    }
+                } else {
+                    // Large/whale sizes
+                    if any::<bool>() {
+                        abs
+                    } else {
+                        MAX_TRADE_SIZE
+                    }
+                }
+            }),
+            // Outcome associated with the trade
+            prop::sample::select(&[Outcome::Yes, Outcome::No, Outcome::Invalid]),
+            // Timestamp - recent ledger sequences
+            any::<u32>().prop_map(|s| s % 10_000_000),
         ),
+        1..=len,
     )
-        .prop_map(|(num_trades, trades)| {
+        .prop_map(|trades| {
             let mut result = Vec::with_capacity(num_trades);
             for (i, (trade_type, size, outcome, timestamp)) in trades.into_iter().enumerate() {
                 result.push(MarketTrade {
