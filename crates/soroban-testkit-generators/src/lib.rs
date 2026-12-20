@@ -45,6 +45,8 @@ pub mod merkle;
 #[cfg(feature = "proptest")]
 pub mod multisig;
 #[cfg(feature = "proptest")]
+pub mod nft;
+#[cfg(feature = "proptest")]
 pub mod orderbook;
 #[cfg(feature = "proptest")]
 pub mod payload_fuzz;
@@ -168,6 +170,13 @@ pub use merkle::{
 };
 #[cfg(feature = "proptest")]
 pub use multisig::{multisig_policy, MultisigPolicy, Signer};
+#[cfg(feature = "proptest")]
+pub use nft::{
+    invalid_royalty_recipients, marketplace_listing_sequence, nft_metadata_spec, payout_royalties,
+    royalty_recipients, token_id_batch, MarketplaceAction, NftMetadataAttribute, NftMetadataSpec,
+    RoyaltyPayment, RoyaltyPayout, RoyaltyRecipient, MAX_METADATA_ATTRIBUTES, MAX_ROYALTY_BPS,
+    MAX_ROYALTY_RECIPIENTS,
+};
 #[cfg(feature = "proptest")]
 pub use orderbook::{
     crossing_order_book, crossing_order_book_with_spread, limit_order, match_market_order,
