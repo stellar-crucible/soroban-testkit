@@ -1872,36 +1872,39 @@ assert_budget_ratio!(
 
 The same comparison is available programmatically through `BudgetRatioMatcher::new(10).max_factor(4.0).assert_within(&base, &batch)`.
 
-## Monotonic sequence assertions (`assert_monotonic!`, `assert_strictly_increasing!`)
+## Least-privilege auth assertions (`assert_auth_none!`, `assert_only_signers!`)
 
-`MonotonicWatcher` and the slice macros check accrual, share-price, and nonce series over any `Ord + Display` type. Optional `max_jump` bounds detect sudden spikes. Failures print the exact `step[i-1] -> step[i]` transition and the full value series.
+`assert_auth_none!` proves the most recent invocation required no
+authorizations. `assert_only_signers!` proves only an explicit allowlist of
+signer addresses authorized it. Both inspect `env.auths()` recursively across
+all sub-invocation depths, so hidden nested authorizations are caught with the
+exact contract and function that requested them. Signers may carry role labels
+that appear in failure diagnostics.
+
+```rust
+use soroban_testkit_assert::{assert_auth_none, assert_only_signers};
+
+assert_auth_none!(env);
+assert_only_signers!(env, [(admin, "admin"), (guardian, "guardian")]);
+```
+
+## Event log snapshots (`assert_event_snapshot_matches!`)
+
+`EventSnapshotNormalizer` replaces dynamic `Address` values with stable aliases
+such as `<ADMIN>`, `<ALICE>` and `<CONTRACT_0>` before the event log is rendered
+as canonical JSON. `assert_event_snapshot_matches!` compares that JSON with a
+golden snapshot file, creates it on first run, and reports a line-by-line
+unified diff on drift. `UPDATE_SNAPSHOTS=1` updates the golden file.
 
 ```rust
 use soroban_testkit_assert::{
-    assert_monotonic, assert_strictly_increasing, MonotonicWatcher,
+    assert_event_snapshot_matches, EventSnapshotNormalizer, EventSnapshotOptions,
 };
 
-assert_monotonic!([10i128, 10, 12, 15]);
-assert_monotonic!([10u64, 12, 15], max_jump = 5);
-assert_strictly_increasing!([1u128, 2, 3]);
+let mut normalizer = EventSnapshotNormalizer::new();
+normalizer.register(&admin, "ADMIN");
+normalizer.register(&alice, "ALICE");
 
-let mut watcher = MonotonicWatcher::strictly_increasing().with_max_step_jump(10i128);
-watcher.record("t0", 100i128).record("t1", 105i128);
-watcher.assert();
-```
-
-## Reentrancy assertions (`assert_no_reentrancy_violation!`, `assert_reentrancy_blocked!`)
-
-`assert_no_reentrancy_violation!` accepts a `ReentrancyGuardAuditor` or `ReentrancyReport` and fails with a numbered chronological execution trace that highlights the exact external call or reentry violation step. `assert_reentrancy_blocked!` is for negative security tests: it passes only when the guard audit is clean, the attack was rejected, and state is unchanged.
-
-```rust
-use soroban_testkit_assert::{assert_no_reentrancy_violation, assert_reentrancy_blocked};
-
-assert_no_reentrancy_violation!(auditor);
-
-assert_reentrancy_blocked!(
-    auditor,
-    rejected = attack_call_failed,
-    state_unchanged = before_state == after_state
-);
+let options = EventSnapshotOptions::new().ignore_timestamps(true);
+assert_event_snapshot_matches!("transfer events", &env, normalizer, options);
 ```

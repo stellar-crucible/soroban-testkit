@@ -1431,32 +1431,139 @@ frame is **hot** when its self CPU exceeds the threshold share of its root
 (default 30%). Contract labels are escaped for Mermaid and DOT; folded stacks
 replace `;` with `:` because it separates frames there.
 
-## Rounding drift auditor (`RoundingDriftAuditor`)
+## Unified audit dashboard (`SuiteAuditDashboard`)
 
-`RoundingDriftAuditor` compares each observed integer output against an exact rational reference across repeated operations and tracks signed per-step error, cumulative drift, and maximum single-step deviation. It distinguishes protocol-favoring floor rounding (safe) from user-favoring ceiling rounding (exploitable) and fails with a structured drift table when user-favorable cumulative drift exceeds tolerance.
+`SuiteAuditDashboard` aggregates findings and metrics from budget, footprint,
+TTL, reentrancy, namespace and coverage auditors into one `AuditSummary`. The
+summary renders a standalone dark-mode HTML dashboard, a GitHub pull-request
+Markdown summary and a SARIF v2.1.0 JSON report.
 
-```rust,ignore
-use soroban_testkit_core::RoundingDriftAuditor;
+```rust
+use soroban_testkit_core::{SeverityPolicy, SuiteAuditDashboard};
 
-let mut auditor = RoundingDriftAuditor::new().with_tolerance(10);
-for _ in 0..500 {
-    auditor.record("withdraw_share", observed_payout, 100, 3);
-}
-let report = auditor.assert_within_tolerance();
-println!("{}", report.to_text());
-assert_eq!(report.verdict.to_string(), "protocol-favoring (safe)");
+let dashboard = SuiteAuditDashboard::new()
+    .with_policy(SeverityPolicy::default())
+    .add_reentrancy("vault", &reentrancy_report)
+    .add_namespace("vault", &namespace_report)
+    .add_coverage("suite", &coverage_report);
+
+let summary = dashboard.build();
+println!("grade: {:?}", summary.grade());
+std::fs::write("target/audit.html", summary.to_html()).unwrap();
+std::fs::write("target/audit.sarif", summary.to_sarif()).unwrap();
+let exit_code = summary.exit_code(&SeverityPolicy::default());
 ```
 
-## Event volume auditor (`EventVolumeAuditor`)
+Partial dashboards are supported: only the sections that ran appear in the
+HTML, Markdown and SARIF outputs. Grades run from `A` to `F` based on the
+weighted severity of findings. `SeverityPolicy` sets the warning and failure
+thresholds and the warning exit code.
 
-`EventVolumeAuditor` measures contract events emitted in an invocation: event count, per-event XDR bytes, payload bytes, total bytes, and the largest offending topic/payload. `EventVolumeLimits` bounds count, single event bytes, total bytes, and the topic repetition threshold used to flag unbatched loop bursts.
+## Upgrade pre-flight auditor (`UpgradePreflightAuditor`)
 
-```rust,ignore
-use soroban_testkit_core::{EventVolumeAuditor, EventVolumeLimits};
+`UpgradePreflightAuditor` checks a contract's live `Env` state before an
+upgrade. It checks instance TTL headroom, schema version key presence, oversized
+storage entries near 64 KiB, and non-empty admin/guardian configuration. The
+resulting `PreflightReport` has pass, warning and blocking failure items and
+renders a Markdown release checklist for governance proposals.
 
-let auditor = EventVolumeAuditor::new()
-    .with_limits(EventVolumeLimits::default())
-    .with_max_count(20);
-let report = auditor.assert_within_limits(&env);
-println!("{}", report.to_text());
+```rust
+use soroban_testkit_core::{PreflightRule, UpgradePreflightAuditor};
+
+let auditor = UpgradePreflightAuditor::new()
+    .with_min_instance_ttl(100_000)
+    .with_max_entry_bytes(64 * 1024)
+    .with_schema_key("schema_version")
+    .require_config_key("admin")
+    .add_rule(PreflightRule::blocking("custom_guard", |env, contract| {
+        Ok("custom guard passed".to_string())
+    }));
+
+let report = auditor.audit(&env, &contract);
+assert!(report.is_ready());
+println!("{}", report.to_markdown());
+```
+
+## WASM ABI / env-meta auditor (`WasmEnvMetaAuditor`)
+
+`WasmEnvMetaAuditor` parses a raw contract WASM binary without a runtime: it
+reads the `contractenvmetav0` custom section for the declared protocol
+interface version, lists imported host modules/functions and exported
+functions, and fails checks for protocol-version mismatches against configured
+bounds, imports from unexpected modules, floating-point or non-deterministic
+import names, and binaries over the 64 KiB limit. Malformed binaries return a
+typed `WasmAbiError`; rule violations on well-formed artifacts are failing
+checks in the `WasmAbiReport`, not errors. `diff_wasm_abi` compares two
+artifacts for added/removed exports and imports, protocol versions and size
+growth.
+
+```rust
+use soroban_testkit_core::WasmEnvMetaAuditor;
+
+let report = WasmEnvMetaAuditor::new()
+    .with_protocol_bounds(21, 23)
+    .audit(&wasm_bytes)?;
+assert!(report.passed(), "{}", report.to_markdown());
+println!("{}", report.to_json());
+```
+
+## Gas scaling regression analyzer (`ComplexityScalingAnalyzer`)
+
+`ComplexityScalingAnalyzer` fits `O(1)`, `O(N)`, `O(N log N)` and `O(N^2)`
+models to `(input_size, BudgetSnapshot)` samples (capture one snapshot per
+input size with `BudgetSnapshot::last_invocation`), separately for CPU and
+memory. It extrapolates the largest safe input size `N_max` before the
+Mainnet CPU (100M) or memory (40 MiB) limits, flags super-linear growth, and
+renders a diagnostic table or JSON. `assert_n_max_at_least` fails a test when
+`N_max` drops below a configured target, catching accidental quadratic loops
+that only blow the budget at production input sizes.
+
+```rust
+use soroban_testkit_core::ComplexityScalingAnalyzer;
+
+let report = ComplexityScalingAnalyzer::new()
+    .with_target_n(100)
+    .analyze(&samples)?;
+report.assert_target_met();
+println!("{}", report.render_markdown());
+```
+
+## Storage key lifecycle tracker (`KeyLifecycleTracker`)
+
+`KeyLifecycleTracker` records `Created`, `Updated`, `TtlExtended`, `Expired`
+and `Deleted` events per storage key, with the exact ledger sequence and tier
+of every transition. Keys declared with `expect_cleanup` that are still live
+at audit time are reported as orphans, and persistent keys written repeatedly
+without ever receiving a TTL extension are flagged as unrenewed. The report
+renders a per-key lifecycle timeline table and JSON.
+
+```rust
+use soroban_testkit_core::{KeyLifecycleTracker, StorageTier};
+
+let mut tracker = KeyLifecycleTracker::new();
+tracker.expect_cleanup("session:42");
+tracker.created("session:42", StorageTier::Persistent, 1_000);
+tracker.ttl_extended("session:42", StorageTier::Persistent, 1_100, 100_000);
+tracker.deleted("session:42", StorageTier::Persistent, 1_200);
+assert!(tracker.audit().is_clean());
+```
+
+## Fuzz-corpus minimizer (`SequenceMinimizer`)
+
+`SequenceMinimizer` runs deterministic delta-debugging (`ddmin`) over a
+`Clone` action sequence: given a predicate that returns `true` while the
+failure reproduces, it shrinks a long failing sequence to a 1-minimal
+subsequence (removing any surviving step breaks reproduction), subject to a
+predicate-attempt budget so it always terminates in CI. The minimized
+reproducer serializes to JSON with the original step indices and reduction
+statistics (`original_len`, `minimized_len`, `attempts`).
+
+```rust
+use soroban_testkit_core::SequenceMinimizer;
+
+let result = SequenceMinimizer::new()
+    .with_max_attempts(1_000)
+    .minimize(&actions, |candidate| reproduces_failure(candidate));
+assert!(result.stats.reproduced);
+println!("{}", result.to_json_string().unwrap());
 ```

@@ -35,6 +35,8 @@ pub mod footprint_gen;
 #[cfg(feature = "proptest")]
 pub mod governance;
 #[cfg(feature = "proptest")]
+pub mod insurance;
+#[cfg(feature = "proptest")]
 pub mod lending;
 #[cfg(feature = "proptest")]
 pub mod merkle;
@@ -137,6 +139,12 @@ pub use governance::{
     delegation_graph, is_acyclic, proposal_lifecycle_sequence, quorum_boundary_ballot, quorum_met,
     tally_ballot, voter_weight_distribution, Ballot, BallotOutcome, DelegationEdge,
     DelegationGraph, ProposalEvent, VoterWeight, WeightDistribution,
+};
+#[cfg(feature = "proptest")]
+pub use insurance::{
+    claim_wave, cover_policy, settle_claim_wave, underwriter_stake_sequence, Claim, ClaimPayout,
+    ClaimRegime, ClaimSettlement, ClaimWave, CoverPolicy, StakeAction, UnderwriterStakeSequence,
+    MAX_CLAIMS_PER_WAVE, MAX_STAKE_ACTIONS, MIN_CLAIM_WAVE_POLICIES,
 };
 #[cfg(feature = "proptest")]
 pub use lending::{
