@@ -1404,3 +1404,6 @@ fn transfer_args() -> impl Strategy<Value = (i128, i128)> {
 ## NFT royalty and marketplace strategies (`nft`)
 
 `royalty_recipients(max_bps)`, `token_id_batch(max_len)`, `nft_metadata_spec()` and `marketplace_listing_sequence()` generate valid royalty splits, unique mint batches, metadata attributes, and list/bid/accept/cancel/royalty-payout flows. Splits always satisfy `sum(bps) <= max_bps` with distinct recipient addresses and include zero-royalty, cap-boundary, and multi-recipient cases; `invalid_royalty_recipients()` always exceeds 10,000 bps for negative tests. `payout_royalties` keeps seller proceeds plus royalties equal to the sale price.
+## Insurance pool strategies (`insurance`)
+
+`cover_policy()`, `claim_wave(pool_capital)` and `underwriter_stake_sequence()` generate policies with expiry boundaries, claim waves in normal, exact-depletion, and over-subscribed pro-rata regimes, and non-negative underwriter deposit/withdrawal sequences. Claim waves always contain at least two policies so failing properties shrink to a minimal two-policy counterexample. `settle_claim_wave` returns full or pro-rata payouts and proves total payouts never exceed pool capital.
