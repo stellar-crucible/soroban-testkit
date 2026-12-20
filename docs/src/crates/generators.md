@@ -1404,3 +1404,6 @@ fn transfer_args() -> impl Strategy<Value = (i128, i128)> {
 ## Perpetual futures strategies (`perpetuals`)
 
 `perp_position(max_leverage)`, `funding_rate_series(steps)`, `mark_index_spread()` and `perp_trade_sequence()` generate leveraged long/short positions, positive/negative/zero funding-rate series, bounded mark/index divergence, and open/add-margin/remove-margin/price-move/close sequences. Positions respect `collateral >= initial_margin >= maintenance_margin`, and `settle_position` models PnL, liquidation and insurance-fund conservation including bad debt.
+## Insurance pool strategies (`insurance`)
+
+`cover_policy()`, `claim_wave(pool_capital)` and `underwriter_stake_sequence()` generate policies with expiry boundaries, claim waves in normal, exact-depletion, and over-subscribed pro-rata regimes, and non-negative underwriter deposit/withdrawal sequences. Claim waves always contain at least two policies so failing properties shrink to a minimal two-policy counterexample. `settle_claim_wave` returns full or pro-rata payouts and proves total payouts never exceed pool capital.
