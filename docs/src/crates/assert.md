@@ -1871,3 +1871,40 @@ assert_budget_ratio!(
 ```
 
 The same comparison is available programmatically through `BudgetRatioMatcher::new(10).max_factor(4.0).assert_within(&base, &batch)`.
+
+## Least-privilege auth assertions (`assert_auth_none!`, `assert_only_signers!`)
+
+`assert_auth_none!` proves the most recent invocation required no
+authorizations. `assert_only_signers!` proves only an explicit allowlist of
+signer addresses authorized it. Both inspect `env.auths()` recursively across
+all sub-invocation depths, so hidden nested authorizations are caught with the
+exact contract and function that requested them. Signers may carry role labels
+that appear in failure diagnostics.
+
+```rust
+use soroban_testkit_assert::{assert_auth_none, assert_only_signers};
+
+assert_auth_none!(env);
+assert_only_signers!(env, [(admin, "admin"), (guardian, "guardian")]);
+```
+
+## Event log snapshots (`assert_event_snapshot_matches!`)
+
+`EventSnapshotNormalizer` replaces dynamic `Address` values with stable aliases
+such as `<ADMIN>`, `<ALICE>` and `<CONTRACT_0>` before the event log is rendered
+as canonical JSON. `assert_event_snapshot_matches!` compares that JSON with a
+golden snapshot file, creates it on first run, and reports a line-by-line
+unified diff on drift. `UPDATE_SNAPSHOTS=1` updates the golden file.
+
+```rust
+use soroban_testkit_assert::{
+    assert_event_snapshot_matches, EventSnapshotNormalizer, EventSnapshotOptions,
+};
+
+let mut normalizer = EventSnapshotNormalizer::new();
+normalizer.register(&admin, "ADMIN");
+normalizer.register(&alice, "ALICE");
+
+let options = EventSnapshotOptions::new().ignore_timestamps(true);
+assert_event_snapshot_matches!("transfer events", &env, normalizer, options);
+```

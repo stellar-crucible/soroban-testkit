@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod auth_args;
+pub mod auth_scope;
 pub mod auth_tree;
 pub mod balance;
 pub mod balance_delta;
@@ -11,6 +12,7 @@ pub mod contract_error;
 pub mod err_variant;
 pub mod event_correlation;
 pub mod event_multiset;
+pub mod event_snapshot;
 pub mod events;
 pub mod invocation;
 pub mod math;
@@ -29,6 +31,10 @@ pub use auth::{
     AuthSubInvocationMatcher, AuthSubTree, AuthSubTreeMatcher, SubInvocations,
 };
 pub use auth_args::{ArgMatcher, AuthArgsMatcher, SubInvocationArgsExpectation};
+pub use auth_scope::{
+    assert_auth_none_impl, assert_only_signers_impl, collect_auth_uses, AuthUse,
+    IntoSignerExpectation, SignerExpectation,
+};
 pub use auth_tree::AuthTreeMockBuilder;
 pub use balance::{
     assert_balance_conserved_internal, AccountBalanceEntry, BalanceConservationReport,
@@ -52,6 +58,10 @@ pub use event_correlation::{
     CorrelatedEvent, CorrelationArity, EventCorrelationMatcher, EventCorrelationReport,
 };
 pub use event_multiset::{EventMultisetMatcher, EventMultisetSource, EventPattern};
+pub use event_snapshot::{
+    assert_event_snapshot_matches_impl, event_snapshot_json, EventSnapshotNormalizer,
+    EventSnapshotOptions,
+};
 pub use events::{EventCountBound, EventMatcher, EventSource};
 pub use math::{check_approx_abs, check_approx_bps, check_ratio_wad, check_ratio_within};
 pub use panic_msg::{

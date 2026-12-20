@@ -1430,3 +1430,56 @@ Self costs add up exactly to the root's cumulative cost, for CPU and memory. A
 frame is **hot** when its self CPU exceeds the threshold share of its root
 (default 30%). Contract labels are escaped for Mermaid and DOT; folded stacks
 replace `;` with `:` because it separates frames there.
+
+## Unified audit dashboard (`SuiteAuditDashboard`)
+
+`SuiteAuditDashboard` aggregates findings and metrics from budget, footprint,
+TTL, reentrancy, namespace and coverage auditors into one `AuditSummary`. The
+summary renders a standalone dark-mode HTML dashboard, a GitHub pull-request
+Markdown summary and a SARIF v2.1.0 JSON report.
+
+```rust
+use soroban_testkit_core::{SeverityPolicy, SuiteAuditDashboard};
+
+let dashboard = SuiteAuditDashboard::new()
+    .with_policy(SeverityPolicy::default())
+    .add_reentrancy("vault", &reentrancy_report)
+    .add_namespace("vault", &namespace_report)
+    .add_coverage("suite", &coverage_report);
+
+let summary = dashboard.build();
+println!("grade: {:?}", summary.grade());
+std::fs::write("target/audit.html", summary.to_html()).unwrap();
+std::fs::write("target/audit.sarif", summary.to_sarif()).unwrap();
+let exit_code = summary.exit_code(&SeverityPolicy::default());
+```
+
+Partial dashboards are supported: only the sections that ran appear in the
+HTML, Markdown and SARIF outputs. Grades run from `A` to `F` based on the
+weighted severity of findings. `SeverityPolicy` sets the warning and failure
+thresholds and the warning exit code.
+
+## Upgrade pre-flight auditor (`UpgradePreflightAuditor`)
+
+`UpgradePreflightAuditor` checks a contract's live `Env` state before an
+upgrade. It checks instance TTL headroom, schema version key presence, oversized
+storage entries near 64 KiB, and non-empty admin/guardian configuration. The
+resulting `PreflightReport` has pass, warning and blocking failure items and
+renders a Markdown release checklist for governance proposals.
+
+```rust
+use soroban_testkit_core::{PreflightRule, UpgradePreflightAuditor};
+
+let auditor = UpgradePreflightAuditor::new()
+    .with_min_instance_ttl(100_000)
+    .with_max_entry_bytes(64 * 1024)
+    .with_schema_key("schema_version")
+    .require_config_key("admin")
+    .add_rule(PreflightRule::blocking("custom_guard", |env, contract| {
+        Ok("custom guard passed".to_string())
+    }));
+
+let report = auditor.audit(&env, &contract);
+assert!(report.is_ready());
+println!("{}", report.to_markdown());
+```
