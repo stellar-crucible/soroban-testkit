@@ -7,10 +7,10 @@ use soroban_testkit_example_concentrated_amm::{
 
 proptest! {
 #[test] fn invariant_reserve_product_non_decreasing(a in 1i128..100_000, b in 1i128..100_000, amount in 1i128..1000) {
-    if let Some(out)=quote_swap(a,b,amount,true,30) { let k0=a*b; let k1=(a+amount)*(b-out); prop_assert!(k1>=k0.saturating_sub(a.saturating_add(b))); }
+    if let Some(out)=quote_swap(a,b,amount,true,30) { let k0=a*b; let k1=(a+amount)*(b-out); prop_assert!(k1>=k0.saturating_sub(a.saturating_add(amount))); }
 }
 #[test] fn reverse_swap_preserves_product(a in 1i128..100_000, b in 1i128..100_000, amount in 1i128..1000) {
-    if let Some(out)=quote_swap(a,b,amount,false,30) { let k0=a*b; let k1=(a-out)*(b+amount); prop_assert!(k1>=k0.saturating_sub(a.saturating_add(b))); }
+    if let Some(out)=quote_swap(a,b,amount,false,30) { let k0=a*b; let k1=(a-out)*(b+amount); prop_assert!(k1>=k0.saturating_sub(b.saturating_add(amount))); }
 }
 #[test] fn quote_never_returns_reserve(a in 1i128..100_000, b in 2i128..100_000, amount in 1i128..1000) {
     prop_assert!(quote_swap(a,b,amount,true,30).is_none_or(|out| out < b));

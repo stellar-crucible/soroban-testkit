@@ -2197,6 +2197,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "soroban-testkit-example-invoice-factoring"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
 name = "soroban-testkit-example-lending"
 version = "0.5.0"
 dependencies = [
@@ -2257,7 +2269,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "soroban-testkit-example-options-vault"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
 name = "soroban-testkit-example-orderbook"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-p2p-bonds"
 version = "0.5.0"
 dependencies = [
  "proptest",
@@ -2282,6 +2318,54 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-revolving-credit"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-royalty-splitter"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-smart-account"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-soulbound-badge"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-stableswap-amm"
 version = "0.5.0"
 dependencies = [
  "proptest",
@@ -2369,7 +2453,10 @@ name = "soroban-testkit-fixtures"
 version = "0.5.0"
 dependencies = [
  "ed25519-dalek",
+ "k256",
  "rand_core 0.6.4",
+ "serde",
+ "serde_json",
  "soroban-env-host",
  "soroban-sdk",
  "soroban-testkit-core",

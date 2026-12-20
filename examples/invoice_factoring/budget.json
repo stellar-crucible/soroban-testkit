@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "cases": {
+    "settle_invoice": {
+      "cpu_insns": 645847,
+      "mem_bytes": 100652
+    }
+  }
+}

@@ -5,7 +5,7 @@ Soroban-aware property-testing strategies for `proptest`, so generated inputs re
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-generators</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Features</span><span class="tk-spec__value">proptest (default) · arbitrary</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">strategies · contract_struct · xdr · arbitrary · errors · tuples · ttl · storage_tier · cost_model · financial</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">strategies · contract_struct · xdr · arbitrary · errors · tuples · ttl · storage_tier · cost_model · financial · fixed_point · bridge · payload_fuzz · subscription · auction · authorization · bls12_381 · amm_math · crypto · differential · executables · footprint_gen · governance · lending · merkle · multisig · orderbook · sep41_allowance · state_machine · strkey · symbol · temporal · vesting · weighted_fsm</span></div>
 </div>
 
 ## Available strategies
@@ -1269,6 +1269,66 @@ integration test `tests/arbitrary_fuzz_harness.rs` runs the same harness over
 empty, short, saturated and pseudo-random inputs, so `cargo test --workspace`
 checks the "never panics, always valid" guarantee on every CI run.
 
+## Weighted state-machine fuzzing
+
+`state_machine` runs a contract behind a proptest-defined state machine:
+generate an action, check its precondition, execute it, apply it to the model,
+and assert the invariant at every step. Its uniform sampler is where deep
+protocol states go unfuzzed — a liquidation only becomes eligible after
+deposit, borrow and a price drop line up first, and uniform choice treats that
+path like any other.
+
+`weighted_fsm` keeps the same machine and adds *state-dependent weights*
+([#371](https://github.com/stellar-crucible/soroban-testkit/issues/371)):
+
+* `WeightedTransitionTable<State, Action>` registers each action variant with
+  either a constant base weight or a boost closure re-evaluated against the
+  model state on every step. The boost's value is the action's whole weight in
+  that state, so returning `0` gates the action out of that step — the way to
+  say "only propose `Liquidate` while a position is actually underwater".
+* `WeightedFsmRunner::new(machine, table).seed(s).max_steps(n).run()` drives any
+  `SorobanStateMachine`, re-weighing after every applied action, checking
+  preconditions and invariants at each step.
+* Runs replay exactly from their seed through `WeightedRng`, so a failure is
+  reproducible by pinning the seed, and different seeds are expected to produce
+  different walks.
+* The returned `WeightedFsmReport` carries a `TransitionCoverage` histogram:
+  hit counts per action variant, hit counts per `(state, action)` transition,
+  the unvisited action variants, and the unvisited transitions among the states
+  the run actually reached — the to-do list a fuzz run still owes coverage to.
+  `to_markdown()` renders it for reports and failure messages.
+
+```rust
+use soroban_testkit_generators::{
+    WeightedFsmRunner, WeightedTransitionTable,
+};
+
+let table = WeightedTransitionTable::new()
+    .with_action(Action::Deposit, 1)
+    .with_boosted_action(Action::Borrow, 1, |m: &Model| {
+        if m.collateral > 0 { 9 } else { 0 }
+    })
+    .with_boosted_action(Action::Liquidate, 0, |m: &Model| {
+        if m.underwater { 50 } else { 0 }
+    });
+
+let report = WeightedFsmRunner::new(cdp_machine(), table)
+    .seed(0xC0FFEE)
+    .max_steps(64)
+    .run()
+    .unwrap();
+
+assert!(report.covered_every_action(), "{}", report.to_markdown());
+println!("{}", report.to_markdown());
+```
+
+The crate's own tests pin the three guarantees this module sells: a seed
+replays the same action sequence, a zero effective weight never selects its
+action, and the coverage report lists hits per action variant plus the
+unvisited rest. Boosting deep actions while their preconditions hold reaches
+them strictly more often than an equally sized uniform table over the same
+seeds.
+
 ## Custom strategies
 
 Compose the built-ins with proptest combinators:
@@ -1300,3 +1360,43 @@ fn transfer_args() -> impl Strategy<Value = (i128, i128)> {
     <p class="tk-card__body"><a href="https://github.com/stellar-crucible/soroban-testkit/issues/16">#16</a> adds <code>Arbitrary</code> implementations behind an <code>arbitrary</code> flag, for the fuzzers that drive inputs through that crate instead of proptest — <span class="tk-badge tk-badge--brand">Medium 150 pts</span>. Until it lands there is no such flag.</p>
   </div>
 </div>
+
+## Limit order-book strategies (`orderbook`)
+
+`limit_order(tick_size)`, `crossing_order_book(depth)`, `crossing_order_book_with_spread(depth, tightness_bps)` and `order_book_event_stream(len)` generate tick-aligned ladders, crossing/non-crossing books, and event streams where `Cancel`/`Modify` reference prior order ids.
+
+## Lending market strategies (`lending`)
+
+`borrower_position(max_ltv_bps)`, `underwater_position(liq_threshold_bps)`, `price_shock_trajectory(steps)` and `interest_rate_curve()` generate healthy, boundary, liquidatable and bad-debt positions, gradual decay/flash crash/partial recovery price paths, and piecewise rate curves.
+
+## Governance strategies (`governance`)
+
+`voter_weight_distribution(voters)`, `quorum_boundary_ballot(quorum_bps)`, `delegation_graph(voters)` and `proposal_lifecycle_sequence()` cover whale voters, zero weights, 50/50 ties, exact/±1-stroop quorum boundaries and acyclic delegations.
+
+## BLS12-381 strategies (`bls12_381`)
+
+`bls_scalar_bytes()`, `bls_g1_point_bytes()`, `bls_g2_point_bytes()`, `malformed_bls_point_bytes()` and `bls_msm_batch(max_len)` generate boundary scalars (`0`, `1`, `r - 1`, overflow), identity/generator points, malformed encodings, and `BytesN<96>`/`BytesN<192>` conversion helpers.
+
+## Vesting schedule strategies (`vesting`)
+
+`vesting_schedule()`, `claim_timestamp_sequence(schedule)` and `revocation_scenario()` generate ordered `start <= cliff <= end` schedules with boundary-weighted claim times, dust and billion-token grants, and revocation scenarios proving `claimed + remaining_unvested + revoked == total_grant`.
+
+## Ledger footprint strategies (`footprint_gen`)
+
+`ledger_key_spec()`, `footprint_spec(max_entries)`, `conflicting_footprint_pair()` and `oversized_footprint_spec()` model Instance, Persistent, Temporary and ContractCode keys with disjoint valid read/write sets and intentional conflict pairs.
+
+## Merkle proof strategies (`merkle`)
+
+`merkle_claim_case(max_leaves)` generates valid SHA-256 inclusion proofs across leaf counts 1, 2, 3, 5, 7, 16 and 33; `tampered_merkle_proof(valid_case)` applies `FlipBit`, `SwapSiblings`, `Truncate`, `Extend` or `WrongLeaf` mutations. `verify_merkle_proof` is the reference verifier.
+
+## Auction strategies (`auction`)
+
+`dutch_auction_params()`, `batch_bid_book(max_bids)`, `tied_price_bid_book()` and `sealed_bid_commit_reveal()` cover undersubscribed, exact-fill, oversubscribed, all-below-reserve and tied-price books, plus SHA-256 commit-reveal pairs with mismatching reveal mutations.
+
+## SEP-41 allowance lifecycle strategies (`sep41_allowance`)
+
+`allowance_grant(current_ledger)`, `boundary_expiring_allowance(current_ledger)` and `allowance_action_sequence(len)` generate valid, zeroed, boundary-expiring and expired allowance transitions over `Approve`, `TransferFrom`, `BurnFrom` and `AdvanceLedger`. Sequences shrink to minimal 2-step counterexamples.
+
+## AMM math strategies (`amm_math`)
+
+`pool_reserves()`, `asymmetric_pool_reserves()`, `tick_range(tick_spacing)`, `sqrt_price_x64()` and `swap_hop_sequence(max_hops)` generate balanced and extreme reserve pairs, spacing-aligned tick ranges, canonical sqrt prices and multi-hop swap routes with dust-input weighting.
