@@ -1404,3 +1404,6 @@ fn transfer_args() -> impl Strategy<Value = (i128, i128)> {
 ## Portfolio strategies (`portfolio`)
 
 `normalized_weights_bps(n_assets)`, `rebalance_band_config()` and `multi_asset_price_vector(n_assets)` generate valid portfolio inputs for index funds and vaults. Weight vectors always sum to `10_000` bps by construction, with equal-weight and `9999 / 1` concentration edge cases; `invalid_weights_bps()` violates the sum or zero-weight rules for negative tests. `allocate_value(total, &weights)` splits value without dust loss, and `RebalanceBandConfig::is_breached` checks drift against a band.
+## Insurance pool strategies (`insurance`)
+
+`cover_policy()`, `claim_wave(pool_capital)` and `underwriter_stake_sequence()` generate policies with expiry boundaries, claim waves in normal, exact-depletion, and over-subscribed pro-rata regimes, and non-negative underwriter deposit/withdrawal sequences. Claim waves always contain at least two policies so failing properties shrink to a minimal two-policy counterexample. `settle_claim_wave` returns full or pro-rata payouts and proves total payouts never exceed pool capital.
