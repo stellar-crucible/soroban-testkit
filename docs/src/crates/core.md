@@ -1483,3 +1483,87 @@ let report = auditor.audit(&env, &contract);
 assert!(report.is_ready());
 println!("{}", report.to_markdown());
 ```
+
+## WASM ABI / env-meta auditor (`WasmEnvMetaAuditor`)
+
+`WasmEnvMetaAuditor` parses a raw contract WASM binary without a runtime: it
+reads the `contractenvmetav0` custom section for the declared protocol
+interface version, lists imported host modules/functions and exported
+functions, and fails checks for protocol-version mismatches against configured
+bounds, imports from unexpected modules, floating-point or non-deterministic
+import names, and binaries over the 64 KiB limit. Malformed binaries return a
+typed `WasmAbiError`; rule violations on well-formed artifacts are failing
+checks in the `WasmAbiReport`, not errors. `diff_wasm_abi` compares two
+artifacts for added/removed exports and imports, protocol versions and size
+growth.
+
+```rust
+use soroban_testkit_core::WasmEnvMetaAuditor;
+
+let report = WasmEnvMetaAuditor::new()
+    .with_protocol_bounds(21, 23)
+    .audit(&wasm_bytes)?;
+assert!(report.passed(), "{}", report.to_markdown());
+println!("{}", report.to_json());
+```
+
+## Gas scaling regression analyzer (`ComplexityScalingAnalyzer`)
+
+`ComplexityScalingAnalyzer` fits `O(1)`, `O(N)`, `O(N log N)` and `O(N^2)`
+models to `(input_size, BudgetSnapshot)` samples (capture one snapshot per
+input size with `BudgetSnapshot::last_invocation`), separately for CPU and
+memory. It extrapolates the largest safe input size `N_max` before the
+Mainnet CPU (100M) or memory (40 MiB) limits, flags super-linear growth, and
+renders a diagnostic table or JSON. `assert_n_max_at_least` fails a test when
+`N_max` drops below a configured target, catching accidental quadratic loops
+that only blow the budget at production input sizes.
+
+```rust
+use soroban_testkit_core::ComplexityScalingAnalyzer;
+
+let report = ComplexityScalingAnalyzer::new()
+    .with_target_n(100)
+    .analyze(&samples)?;
+report.assert_target_met();
+println!("{}", report.render_markdown());
+```
+
+## Storage key lifecycle tracker (`KeyLifecycleTracker`)
+
+`KeyLifecycleTracker` records `Created`, `Updated`, `TtlExtended`, `Expired`
+and `Deleted` events per storage key, with the exact ledger sequence and tier
+of every transition. Keys declared with `expect_cleanup` that are still live
+at audit time are reported as orphans, and persistent keys written repeatedly
+without ever receiving a TTL extension are flagged as unrenewed. The report
+renders a per-key lifecycle timeline table and JSON.
+
+```rust
+use soroban_testkit_core::{KeyLifecycleTracker, StorageTier};
+
+let mut tracker = KeyLifecycleTracker::new();
+tracker.expect_cleanup("session:42");
+tracker.created("session:42", StorageTier::Persistent, 1_000);
+tracker.ttl_extended("session:42", StorageTier::Persistent, 1_100, 100_000);
+tracker.deleted("session:42", StorageTier::Persistent, 1_200);
+assert!(tracker.audit().is_clean());
+```
+
+## Fuzz-corpus minimizer (`SequenceMinimizer`)
+
+`SequenceMinimizer` runs deterministic delta-debugging (`ddmin`) over a
+`Clone` action sequence: given a predicate that returns `true` while the
+failure reproduces, it shrinks a long failing sequence to a 1-minimal
+subsequence (removing any surviving step breaks reproduction), subject to a
+predicate-attempt budget so it always terminates in CI. The minimized
+reproducer serializes to JSON with the original step indices and reduction
+statistics (`original_len`, `minimized_len`, `attempts`).
+
+```rust
+use soroban_testkit_core::SequenceMinimizer;
+
+let result = SequenceMinimizer::new()
+    .with_max_attempts(1_000)
+    .minimize(&actions, |candidate| reproduces_failure(candidate));
+assert!(result.stats.reproduced);
+println!("{}", result.to_json_string().unwrap());
+```
