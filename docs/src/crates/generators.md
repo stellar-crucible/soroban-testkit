@@ -5,7 +5,7 @@ Soroban-aware property-testing strategies for `proptest`, so generated inputs re
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-generators</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Features</span><span class="tk-spec__value">proptest (default)</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">strategies · errors · tuples · ttl · storage_tier · cost_model</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">strategies · errors · tuples · ttl · storage_tier · cost_model · fee_surge · migration_gen</span></div>
 </div>
 
 ## Available strategies
@@ -50,6 +50,13 @@ Soroban-aware property-testing strategies for `proptest`, so generated inputs re
 | `contract_cost_model()` | `ContractCostModel` | valid host cost schedule covering all `ContractCostType` variants, shrinking to baseline |
 | `contract_cost_model_with_multipliers(cpu, mem)` | `ContractCostModel` | cost schedule with custom CPU and Memory fee multipliers (percentage) |
 | `contract_cost_model_with_config(config)` | `ContractCostModel` | cost schedule with per-dimension and per-cost-type multiplier overrides |
+| `fee_regime()` | `FeeRegime` | `Calm` (1x), `Moderate` (2x–5x), or `Extreme` (10x–50x) |
+| `congestion_wave(ledgers)` | `CongestionWave` | one `LedgerCongestion` per ledger on a correlated fee and contention curve |
+| `resource_fee_schedule()` | `ResourceFeeSchedule` | per-unit stroop prices for a regime, capped at realistic ceilings |
+| `transaction_batch_profile()` | `TransactionBatchProfile` | 1–8 bursty transaction batches on strictly increasing ledgers |
+| `version_jump_plan(max_version)` | `VersionJumpPlan` | valid single-step hops from V1 to a target in `2..=max_version` |
+| `v1_storage_population(max_records)` | `Vec<V1StorageRecord>` | `0..=max_records` legacy records including edge values |
+| `invalid_version_transition()` | `InvalidVersionTransition` | backward, skipped, or duplicate schema hop |
 
 ## Usage with proptest
 
@@ -630,6 +637,126 @@ proptest! {
 <div class="tk-callout">
   <span class="tk-callout__title">Shrinking goes to the baseline protocol fee schedule</span>
   <p>proptest shrinks integer offsets towards zero. <code>contract_cost_model()</code> generates fee shifts as offsets relative to 100% baseline, so failing runs simplify towards the standard on-chain protocol fee schedule (<code>100%</code> / <code>1.0x</code>) rather than stopping at an arbitrary random multiplier.</p>
+</div>
+
+## Network fee surges and batching schedules
+
+The `fee_surge` module generates network congestion waves, resource fee
+schedules, and bursty transaction arrival profiles. Every fee multiplier is in
+basis points where `10_000` is `1x`, and every contention probability is in
+basis points in `0..=10_000`, so no generated value can be negative or `NaN`.
+Three regimes are covered:
+
+| Regime | Fee multiplier | Contention probability |
+|--------|----------------|------------------------|
+| `Calm` | exactly `1x` | 0–20% |
+| `Moderate` | `2x`–`5x` | 20–60% |
+| `Extreme` | `10x`–`50x` | 60–100% |
+
+`fee_multiplier_bps(regime, pressure)` and
+`contention_probability_bps(regime, pressure)` are the shared monotone
+mappings: both rise with pressure, so more congestion always costs more and is
+never less likely. `congestion_wave(ledgers)` builds a triangular pressure
+curve that peaks at a generated ledger index and decays linearly over a
+generated width, so fee multipliers and contention probabilities stay
+correlated and inside the wave's regime.
+
+```rust
+use proptest::prelude::*;
+use soroban_testkit_generators::{congestion_wave, FeeRegime};
+
+proptest! {
+    #[test]
+    fn fee_estimator_stays_bounded_through_congestion(
+        wave in (1u32..=32).prop_flat_map(congestion_wave),
+    ) {
+        assert!(wave.is_within_regime());
+        assert!(wave.is_correlated());
+        for ledger in wave.ledgers() {
+            assert!(ledger.required_fee_stroops >= wave.base_fee_stroops);
+            assert!(ledger.contention_probability_bps <= 10_000);
+        }
+        if wave.regime == FeeRegime::Calm {
+            assert!(wave.ledgers().iter().all(|l| l.fee_multiplier_bps == 10_000));
+        }
+    }
+}
+```
+
+`value = base_fee_stroops × multiplier` rounds up, and every stroop value is
+capped: inclusion fees stay within `MAX_INCLUSION_FEE_STROOPS` (1,000,000
+stroops), each per-unit resource price stays inside its own ceiling, and
+`ResourceFeeSchedule::estimate_fee_stroops` uses checked arithmetic that
+returns `None` instead of wrapping. A representative workload fits inside
+`MAX_RESOURCE_FEE_STROOPS` (10,000,000,000 stroops, 1,000 XLM).
+
+`resource_fee_schedule()` scales the baseline per-unit prices — ledger reads
+and writes, CPU instructions per 10,000, memory and bandwidth per KiB — by the
+regime's multiplier. `transaction_batch_profile()` generates one to eight
+arrival bursts on strictly increasing ledgers with quiet gaps between them;
+larger bursts map to a higher multiplier and higher contention, and each
+burst's `total_fee_stroops` equals its transaction count times its per-
+transaction fee.
+
+<div class="tk-callout">
+  <span class="tk-callout__title">Shrinking goes to the calm regime and a single batch</span>
+  <p>Regimes shrink towards <code>Calm</code>, multipliers towards the low end of their band, a wave towards a one-ledger spike at offset zero, and a batch profile towards one burst of one transaction at ledger zero.</p>
+</div>
+
+## Schema migration plans and V1 storage populations
+
+The `migration_gen` module generates both sides of a contract schema-migration
+test: the legacy storage the old schema wrote, and the transition plan a
+migration runner executes.
+
+`version_jump_plan(max_version)` produces a `VersionJumpPlan` that starts at
+V1 and advances strictly one version at a time to a target in
+`2..=max_version`. `check_transition(from, to)` is the runner's rule for one
+hop: it accepts exactly `from + 1` and classifies every other jump as
+`InvalidTransitionKind::Backwards`, `Skipped`, or `Duplicate`.
+`invalid_version_transition()` generates all three rejection shapes so skip
+and rollback paths are exercised too.
+
+```rust
+use proptest::prelude::*;
+use soroban_testkit_generators::{
+    check_transition, invalid_version_transition, version_jump_plan,
+};
+
+proptest! {
+    #[test]
+    fn migration_runner_accepts_valid_plans_and_rejects_invalid_hops(
+        plan in version_jump_plan(3),
+        bad in invalid_version_transition(),
+    ) {
+        assert!(plan.is_valid());
+        assert!(plan.is_strictly_monotonic());
+        for hop in &plan.hops {
+            assert_eq!(check_transition(hop.from_version, hop.to_version), Ok(()));
+        }
+        assert_eq!(
+            check_transition(bad.from_version, bad.to_version),
+            Err(bad.kind),
+        );
+    }
+}
+```
+
+`v1_storage_population(max_records)` generates `0..=max_records`
+`V1StorageRecord`s covering the edge cases a migration must survive:
+
+* the empty contract state (zero records, or `max_records` of `0`);
+* maximum-value numeric balances (`i128::MAX`, `i128::MAX / 2`, `0`, `1`);
+* legacy optional fields that are `None`, present in range, or hold their
+  maximum value (`u32::MAX`, `u64::MAX`).
+
+A lossless V1 → V2 → V3 transform must carry `key`, `balance`,
+`legacy_fee_bps`, and `legacy_label` through unchanged, including `None`
+remaining `None`.
+
+<div class="tk-callout">
+  <span class="tk-callout__title">Shrinking goes to the minimal counterexample</span>
+  <p>A valid plan shrinks to the single hop V1 → V2. A failing population shrinks to the fewest records that still reproduce the failure: a failure that needs a record simplifies to exactly one record, and a failure specific to the empty state simplifies to zero records.</p>
 </div>
 
 ## Custom strategies

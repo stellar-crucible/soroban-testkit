@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "cases": {
+    "claim": {
+      "cpu_insns": 337954,
+      "mem_bytes": 54173
+    },
+    "clawback": {
+      "cpu_insns": 282617,
+      "mem_bytes": 45286
+    },
+    "initialize": {
+      "cpu_insns": 223973,
+      "mem_bytes": 34763
+    }
+  }
+}

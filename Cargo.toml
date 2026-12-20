@@ -18,6 +18,8 @@ members = [
     "examples/orderbook",
     "examples/nft",
     "examples/amm",
+    "examples/payment_stream",
+    "examples/merkle_airdrop",
 ]
 
 [workspace.package]
