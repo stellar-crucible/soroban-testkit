@@ -1,3 +1,4 @@
+pub mod audit_dashboard;
 pub mod bench_stats;
 pub mod budget;
 pub mod budget_report;
@@ -26,9 +27,14 @@ pub mod storage_fragmentation;
 pub use serde_json;
 pub mod tracer;
 pub mod ttl;
+pub mod upgrade_preflight;
 pub mod wasm;
 pub mod xdr_size_profiler;
 
+pub use audit_dashboard::{
+    AuditExitStatus, AuditFinding, AuditGrade, AuditKind, AuditMetric, AuditSection, AuditSummary,
+    Severity, SeverityPolicy, SuiteAuditDashboard,
+};
 pub use bench_stats::{
     BudgetDistribution, MetricStats, PercentileShift, StatisticalBudgetReport,
     StatisticalComparison, WelchTest,
@@ -83,6 +89,10 @@ pub use storage_fragmentation::{
 };
 pub use tracer::{CallOutcome, CallTracer, TraceFrame};
 pub use ttl::{RentThresholds, TtlExtension, TtlInspector, TtlStatus};
+pub use upgrade_preflight::{
+    PreflightItem, PreflightReport, PreflightRule, PreflightStatus, UpgradePreflightAuditor,
+    DEFAULT_MAX_ENTRY_BYTES, DEFAULT_MIN_INSTANCE_TTL,
+};
 pub use xdr_size_profiler::{
     xdr_size, FieldSize, HintKind, LayoutComparison, PackingHint, SizeProfile, XdrSizeProfiler,
     DEFAULT_MAX_KEY_LEN, LEDGERS_PER_YEAR,
