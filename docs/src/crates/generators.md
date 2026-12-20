@@ -5,7 +5,7 @@ Soroban-aware property-testing strategies for `proptest`, so generated inputs re
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-generators</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Features</span><span class="tk-spec__value">proptest (default) · arbitrary</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">strategies · contract_struct · xdr · arbitrary · errors · tuples · ttl · storage_tier · cost_model · financial · fixed_point · bridge · payload_fuzz · subscription · auction · authorization · bls12_381 · amm_math · crypto · differential · executables · footprint_gen · governance · lending · merkle · multisig · orderbook · sep41_allowance · state_machine · strkey · symbol · temporal · vesting · weighted_fsm</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">strategies · contract_struct · xdr · arbitrary · errors · tuples · ttl · storage_tier · cost_model · financial · fixed_point · bridge · payload_fuzz · subscription · auction · authorization · bls12_381 · amm_math · crypto · differential · executables · footprint_gen · governance · lending · merkle · multisig · orderbook · prediction_market · sep41_allowance · state_machine · strkey · symbol · temporal · vesting · weighted_fsm</span></div>
 </div>
 
 ## Available strategies
@@ -1400,3 +1400,11 @@ fn transfer_args() -> impl Strategy<Value = (i128, i128)> {
 ## AMM math strategies (`amm_math`)
 
 `pool_reserves()`, `asymmetric_pool_reserves()`, `tick_range(tick_spacing)`, `sqrt_price_x64()` and `swap_hop_sequence(max_hops)` generate balanced and extreme reserve pairs, spacing-aligned tick ranges, canonical sqrt prices and multi-hop swap routes with dust-input weighting.
+
+## Insurance pool strategies (`insurance`)
+
+`cover_policy()`, `claim_wave(pool_capital)` and `underwriter_stake_sequence()` generate policies with expiry boundaries, claim waves in normal, exact-depletion, and over-subscribed pro-rata regimes, and non-negative underwriter deposit/withdrawal sequences. Claim waves always contain at least two policies so failing properties shrink to a minimal two-policy counterexample. `settle_claim_wave` returns full or pro-rata payouts and proves total payouts never exceed pool capital.
+
+## Prediction market strategies (`prediction_market`)
+
+`market_trade_sequence(len)`, `outcome_resolution()`, `lmsr_liquidity_params()` and `market_test_scenario(len)` generate `Buy`/`Sell`/`Merge` trade sequences with dust, ordinary and whale trade sizing, `Yes`/`No`/`Invalid` resolutions, and positive LMSR liquidity parameters. `MarketLedger` models complete-set collateral backing: `Buy` mints a complete set, `Sell`/`Merge` burn one, and `is_conserved()` checks that every outcome supply equals `locked_collateral`. `resolve_winner` pays a single winning outcome, while `resolve(Outcome::Invalid)` refunds collateral evenly across all outcomes and leaves rounding dust in the market. Failing trade sequences shrink to a single minimal trade.

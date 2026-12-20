@@ -213,6 +213,19 @@ impl TtlInspector {
         )
     }
 
+    /// Inspect the contract instance, returning `None` when `contract` is not
+    /// registered in `env`.
+    pub fn try_instance(env: &Env, contract: &Address) -> Option<Self> {
+        let (_, live_until) = instance_entry(env, contract)?;
+        Some(Self::new(
+            env,
+            contract,
+            ScVal::LedgerKeyContractInstance,
+            StorageTier::Instance,
+            live_until,
+        ))
+    }
+
     /// Inspect `key` in the given tier, or `None` when that tier does not hold it.
     pub fn try_in_tier<K: IntoVal<Env, Val>>(
         env: &Env,
