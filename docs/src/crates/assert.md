@@ -57,6 +57,10 @@ Fluent matchers for contract events, authorizations and storage, so assertions r
 | `assert_xdr_size_under!(&env, value, max_bytes)` | Asserts a value serializes to at most `max_bytes` XDR bytes |
 | `assert_entry_size_under!(&env, &contract, &key, max_bytes)` | Asserts a live storage entry serializes to at most `max_bytes` XDR bytes |
 | `assert_budget_diff_within!(..)` | Asserts relative gas savings between baseline and optimized closures with side-by-side failure diff table |
+| `assert_solvency!(..)` | Asserts protocol assets cover liabilities at the required reserve ratio, with a balance-sheet failure table |
+| `assert_call_trace_matches!(&trace, exact_order: [..])` | Asserts cross-contract invocation order, subsequence, forbidden callees and depth caps |
+| `assert_storage_unchanged!(env, expr)` | Asserts an expression leaves storage untouched across all tiers or one contract |
+| `assert_footprint_within!(env, matcher, expr)` | Asserts invocation read/write entry and byte footprint stays within ceilings |
 | `assert_snapshot_matches!(name, value, env)` | Serializes contract state, events or return values to canonical JSON and compares with a committed snapshot |
 | `SnapshotOptions::new()` | Exact comparison by default; opt into address normalization and recursive field removal |
 | `assert_approx_eq_bps!(observed, expected, bps)` | Observed value is within a tolerance in basis points of expected |
@@ -1871,3 +1875,82 @@ assert_budget_ratio!(
 ```
 
 The same comparison is available programmatically through `BudgetRatioMatcher::new(10).max_factor(4.0).assert_within(&base, &batch)`.
+
+## Solvency balance sheet (`assert_solvency!`)
+
+`SolvencyChecker` verifies that protocol assets cover liabilities at or above a minimum reserve ratio in basis points. Balances may be weighted by oracle prices. Overflow-safe `i128` math reports the exact deficit in stroops.
+
+```rust
+use soroban_testkit_assert::{assert_solvency, SolvencyChecker};
+
+assert_solvency!(
+    assets: ["USDC" => 1_500_000i128, "XLM" => 500_000i128],
+    liabilities: ["deposits" => 1_000_000i128],
+    min_reserve_ratio_bps: 10_000
+);
+
+let checker = SolvencyChecker::new()
+    .asset_priced("BTC", 2, 50_000)
+    .liability("loans", 60_000)
+    .min_reserve_ratio_bps(12_000);
+assert_solvency!(&checker);
+```
+
+On failure the panic prints a balance-sheet table with Assets, Liabilities, Ratio, Required Ratio and Deficit.
+
+## Call trace matching (`assert_call_trace_matches!`)
+
+`CallTraceMatcher` checks a `soroban_testkit_core::CallTracer` trace against expected `(contract, method)` calls. It supports exact order, ordered subsequences, forbidden callees, per-step depth caps and a global maximum call depth.
+
+```rust
+use soroban_testkit_assert::assert_call_trace_matches;
+
+assert_call_trace_matches!(&trace, exact_order: [
+    "router" => "swap",
+    "pool" => "swap",
+    "token" => "transfer",
+]);
+
+let matcher = soroban_testkit_assert::CallTraceMatcher::new(&trace)
+    .contains_subsequence()
+    .expect("pool", "swap")
+    .expect_with_max_depth("token", "transfer", 3)
+    .forbid("admin", "pause")
+    .max_call_depth(4);
+matcher.assert_matches();
+```
+
+A mismatch prints the expected and observed indented call trees side by side.
+
+## Storage immutability (`assert_storage_unchanged!`)
+
+`StorageImmutabilityGuard` snapshots all contracts across instance, persistent and temporary storage before an expression and compares afterwards. Panicking calls and failed `try_*` calls are caught. It detects added, modified and removed keys with before and after values, and supports scoping to one contract plus key allowlists.
+
+```rust
+use soroban_testkit_assert::assert_storage_unchanged;
+
+assert_storage_unchanged!(&env, &contract, {
+    client.balance(&alice);
+});
+
+assert_storage_unchanged!(&env, {
+    let _ = client.try_withdraw(&alice, &amount);
+});
+```
+
+## Footprint ceilings (`assert_footprint_within!`)
+
+`FootprintMatcher` enforces five independent bounds around a call: `max_read_entries`, `max_write_entries`, `max_read_bytes`, `max_write_bytes` and `max_entry_bytes`. Presets `Mainnet` and `Testnet` are available, and `check_footprint_within` returns structured `FootprintViolation` values without panicking.
+
+```rust
+use soroban_testkit_assert::{assert_footprint_within, FootprintMatcher};
+
+let matcher = FootprintMatcher::mainnet(&env)
+    .max_write_entries(8)
+    .max_entry_bytes(2_048);
+assert_footprint_within!(&env, matcher, {
+    client.deposit(&user, &amount);
+});
+```
+
+On failure a table prints observed versus limit for every dimension and marks each breach in one panic.
