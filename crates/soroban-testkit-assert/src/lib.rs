@@ -14,15 +14,19 @@ pub mod event_correlation;
 pub mod event_multiset;
 pub mod event_snapshot;
 pub mod events;
+pub mod footprint;
 pub mod invocation;
 pub mod math;
 pub mod panic_msg;
 pub mod payload;
 pub mod regex_matcher;
 pub mod snapshot;
+pub mod solvency;
 pub mod storage;
 pub mod storage_namespace;
+pub mod storage_unchanged;
 pub mod token_conservation;
+pub mod trace;
 pub mod ttl;
 pub mod xdr_size;
 
@@ -63,6 +67,10 @@ pub use event_snapshot::{
     EventSnapshotOptions,
 };
 pub use events::{EventCountBound, EventMatcher, EventSource};
+pub use footprint::{
+    check_footprint_within, measure_invocation_footprint, FootprintMatcher, FootprintMeasurement,
+    FootprintViolation, NetworkCeiling,
+};
 pub use math::{check_approx_abs, check_approx_bps, check_ratio_wad, check_ratio_within};
 pub use panic_msg::{
     check_panic_msg, CapturedPanic, MatchMode, PanicMsgFailure, PanicOrigin, PanicPattern,
@@ -73,14 +81,22 @@ pub use snapshot::{
     default_env, snapshot_dir, snapshot_json, snapshot_json_with_options, snapshot_path,
     SnapshotOptions,
 };
+pub use solvency::{SolvencyBalance, SolvencyChecker, SolvencyReport};
 pub use storage::{StorageQuotaMatcher, StorageTier, TierInspection, TierQuota};
 pub use storage_namespace::{
     check_no_orphan_keys, check_storage_keys_match_prefix, NamespaceViolationEntry,
     StorageNamespaceFailure, StorageNamespaceMatcher,
 };
+pub use storage_unchanged::{
+    StorageImmutabilityGuard, StorageMutation, StorageMutationReport, StoredEntry,
+};
 pub use token_conservation::{
     resolve_fee_credits, FeeClaim, FeeSettlement, IntoFeeClaim, InvocationConservation,
     TokenConservationReport, TokenConservationTracker,
+};
+pub use trace::{
+    check_call_trace_contains, check_call_trace_exact, CallStep, CallTraceMatcher, TraceMatchMode,
+    TraceMismatch,
 };
 pub use ttl::{check_ttl_extended, TtlAssertionFailure, TtlFailureKind, TtlMatcher, TtlSnapshot};
 pub use xdr_size::{
