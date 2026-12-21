@@ -5,12 +5,12 @@ WASM analysis and host execution profiling — the primitives the rest of Testki
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-core</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · wasm · profiler · reentrancy · conservation · error_coverage · bench_stats · call_tree_export</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · wasm · profiler · reentrancy · conservation · error_coverage · bench_stats · call_tree_export · event_compat</span></div>
 Budget tracking, error decoding, storage inspection and contract dependency graphs — the primitives the rest of Testkit is built on.
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-core</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · diagnostic_event · instruction_profiler · error · storage · dependency · footprint · reentrancy · conservation</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · diagnostic_event · instruction_profiler · error · storage · dependency · footprint · reentrancy · conservation · event_compat</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Dependencies</span><span class="tk-spec__value">soroban-sdk · soroban-env-host · serde · serde_json</span></div>
 </div>
 
@@ -1663,4 +1663,33 @@ let result = SequenceMinimizer::new()
     .minimize(&actions, |candidate| reproduces_failure(candidate));
 assert!(result.stats.reproduced);
 println!("{}", result.to_json_string().unwrap());
+```
+
+## Event schema compatibility (`EventSchemaRegistry`, `EventCompatibilityChecker`)
+
+Off-chain indexers and wallets break silently when a contract upgrade renames
+an event topic symbol, changes payload arity, or alters a field's `ScVal`
+type. `EventSchemaRegistry` captures the canonical schema of every event a
+contract emits during a live `Env` run — topic count and types, plus the data
+payload's shape, field names and types — and persists it to a versioned JSON
+file that a repository can commit as a baseline.
+
+`EventCompatibilityChecker` compares a candidate run against that committed
+baseline and reports removed topics, type mismatches, missing payload fields,
+and topic renames. `CompatMode::BackwardCompatible` allows additive optional
+fields (and extra topics) so an upgrade that only adds information is
+accepted, while `CompatMode::Strict` rejects any deviation.
+`EventCompatibilityReport::to_markdown` renders the result as a diff table
+suitable for a CI pull-request comment.
+
+```rust
+use soroban_testkit_core::event_compat::{
+    CompatMode, EventCompatibilityChecker, EventSchemaRegistry,
+};
+
+let baseline = EventSchemaRegistry::load(std::path::Path::new("event-schema.json")).unwrap();
+let candidate = EventSchemaRegistry::capture(&env);
+let report = EventCompatibilityChecker::new(CompatMode::BackwardCompatible)
+    .check(&baseline, &candidate);
+println!("{}", report.to_markdown());
 ```
