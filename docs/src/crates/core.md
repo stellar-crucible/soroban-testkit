@@ -5,12 +5,12 @@ WASM analysis and host execution profiling — the primitives the rest of Testki
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-core</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · wasm · profiler · reentrancy · conservation · error_coverage · bench_stats · call_tree_export</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · wasm · profiler · reentrancy · conservation · error_coverage · bench_stats · call_tree_export · event_compat</span></div>
 Budget tracking, error decoding, storage inspection and contract dependency graphs — the primitives the rest of Testkit is built on.
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-core</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · diagnostic_event · instruction_profiler · error · storage · dependency · footprint · reentrancy · conservation</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · diagnostic_event · instruction_profiler · error · storage · dependency · footprint · reentrancy · conservation · event_compat</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Dependencies</span><span class="tk-spec__value">soroban-sdk · soroban-env-host · serde · serde_json</span></div>
 </div>
 
@@ -102,6 +102,8 @@ dynamically growing vector or map.
 | `DiagnosticEventReport` | Structured audit result with counts, categories, events, and findings; renders text logs |
 | `InstanceBloatDetector` | Instance-storage footprint and dynamically growing collection diagnostics |
 | `InstanceBloatWarning` | A threshold or collection-growth diagnostic naming the exact storage key |
+| `AuthSurfaceAuditor`, `AuthPolicy` | Audits recorded `Env::auths()` trees into a privilege map and flags policy violations |
+| `AuthReport`, `PrivilegeEntry`, `AuthViolation` | Privilege matrix, violation call paths, and Markdown/JSON export |
 
 ## Budget snapshots
 
@@ -487,6 +489,56 @@ like `admin` are flagged as collision risks. A collision is reported when the
 same key is written by two independent modules. `report.modules()` returns the
 full key map, while `NamespaceAuditor::from_entries` infers module ownership
 from a `StorageEntry` snapshot.
+
+## Authorization surface auditing
+
+Complex cross-contract routers can require overly broad authorizations, or let
+an intermediate contract call a privileged admin function on a downstream
+contract. `AuthSurfaceAuditor` reads the `AuthorizedInvocation` trees recorded
+in `Env::auths()` across test runs, builds a privilege map of
+`(caller_role, contract, function, sub_invocations)`, and checks them against a
+declarative `AuthPolicy`.
+
+```rust
+use soroban_testkit_core::{AuthPolicy, AuthSurfaceAuditor};
+
+let policy = AuthPolicy::new()
+    .label(&router, "router")
+    .label(&vault, "vault")
+    .label(&token, "token")
+    .label(&user, "alice")
+    .role(&user, "user")
+    .allow("user", "router", "swap")
+    .allow("router", "vault", "settle")
+    .allow("vault", "token", "transfer")
+    .admin_function("vault", "set_admin")
+    .require_scoped_args("vault", "settle")
+    .max_nesting_depth(3);
+
+let mut auditor = AuthSurfaceAuditor::new(policy);
+auditor.record_env(&env); // call once per test run to aggregate
+
+let report = auditor.audit();
+assert!(report.is_compliant(), "{}", report.to_markdown());
+println!("{}", report.to_markdown());
+println!("{}", report.to_json_string());
+```
+
+The policy flags five kinds of violation:
+
+| Kind | Meaning |
+|------|---------|
+| `UnauthorizedPrivilegeCrossing` | A root call is not allowed for the invoker's role |
+| `UnapprovedSubInvocationTarget` | A nested sub-invocation reaches a target its caller is not allowed to call |
+| `UnexpectedAdminCall` | An admin function is called by a non-admin role, or by an intermediate contract instead of a root invoker |
+| `WildcardArgumentAuthorization` | An authorization contains a wildcard marker (`*`, `any`, `all`) or an empty argument list for a target that requires scoped arguments |
+| `ExcessiveNestingDepth` | Sub-invocation nesting is deeper than `max_nesting_depth` |
+
+Every violation carries the exact path from the invoker to the offending call,
+for example `alice [user] -> router::swap -> vault::settle -> token::transfer`.
+A rule's `caller` is the invoker's role for a root call and the calling
+contract's label for a sub-invocation. `record_env` can be called after each
+invocation to aggregate multiple test runs into one privilege matrix.
 
 ## Storage footprint diffs in CI
 
@@ -1566,4 +1618,33 @@ let result = SequenceMinimizer::new()
     .minimize(&actions, |candidate| reproduces_failure(candidate));
 assert!(result.stats.reproduced);
 println!("{}", result.to_json_string().unwrap());
+```
+
+## Event schema compatibility (`EventSchemaRegistry`, `EventCompatibilityChecker`)
+
+Off-chain indexers and wallets break silently when a contract upgrade renames
+an event topic symbol, changes payload arity, or alters a field's `ScVal`
+type. `EventSchemaRegistry` captures the canonical schema of every event a
+contract emits during a live `Env` run — topic count and types, plus the data
+payload's shape, field names and types — and persists it to a versioned JSON
+file that a repository can commit as a baseline.
+
+`EventCompatibilityChecker` compares a candidate run against that committed
+baseline and reports removed topics, type mismatches, missing payload fields,
+and topic renames. `CompatMode::BackwardCompatible` allows additive optional
+fields (and extra topics) so an upgrade that only adds information is
+accepted, while `CompatMode::Strict` rejects any deviation.
+`EventCompatibilityReport::to_markdown` renders the result as a diff table
+suitable for a CI pull-request comment.
+
+```rust
+use soroban_testkit_core::event_compat::{
+    CompatMode, EventCompatibilityChecker, EventSchemaRegistry,
+};
+
+let baseline = EventSchemaRegistry::load(std::path::Path::new("event-schema.json")).unwrap();
+let candidate = EventSchemaRegistry::capture(&env);
+let report = EventCompatibilityChecker::new(CompatMode::BackwardCompatible)
+    .check(&baseline, &candidate);
+println!("{}", report.to_markdown());
 ```

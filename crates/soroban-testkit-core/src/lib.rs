@@ -1,4 +1,5 @@
 pub mod audit_dashboard;
+pub mod auth_auditor;
 pub mod bench_stats;
 pub mod budget;
 pub mod budget_report;
@@ -10,7 +11,7 @@ pub mod coverage;
 pub mod diagnostic_event;
 pub mod error;
 pub mod error_coverage;
-pub mod event_volume_auditor;
+pub mod event_compat;
 pub mod flamegraph;
 pub mod footprint;
 pub mod instance_bloat;
@@ -40,6 +41,10 @@ pub use audit_dashboard::{
     AuditExitStatus, AuditFinding, AuditGrade, AuditKind, AuditMetric, AuditSection, AuditSummary,
     Severity, SeverityPolicy, SuiteAuditDashboard,
 };
+pub use auth_auditor::{
+    AuthPathStep, AuthPolicy, AuthReport, AuthSurfaceAuditor, AuthViolation, AuthViolationKind,
+    PrivilegeEntry, DEFAULT_ADMIN_ROLE, DEFAULT_MAX_NESTING_DEPTH, WILDCARD_ARGUMENT_TOKENS,
+};
 pub use bench_stats::{
     BudgetDistribution, MetricStats, PercentileShift, StatisticalBudgetReport,
     StatisticalComparison, WelchTest,
@@ -62,8 +67,10 @@ pub use diagnostic_event::{
 pub use error_coverage::{
     ErrorCoverageMatrix, ErrorCoverageReport, UndeclaredError, VariantCoverage,
 };
-pub use event_volume_auditor::{
-    EventMeasurement, EventVolumeAuditor, EventVolumeBreach, EventVolumeLimits, EventVolumeReport,
+pub use event_compat::{
+    scval_type_name, CompatMode, EventChange, EventCompatibilityChecker, EventCompatibilityReport,
+    EventDataSchema, EventFieldSchema, EventSchema, EventSchemaRegistry, EventTopicSchema,
+    RegistryError,
 };
 pub use flamegraph::{FlamegraphHotspot, GasFlamegraphGenerator};
 pub use footprint::{
