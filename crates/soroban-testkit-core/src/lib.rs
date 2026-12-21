@@ -15,6 +15,7 @@ pub mod flamegraph;
 pub mod footprint;
 pub mod instance_bloat;
 pub mod instruction_profiler;
+pub mod invariant_runner;
 pub mod key_lifecycle;
 pub mod memory;
 pub mod memory_profiler;
@@ -73,6 +74,7 @@ pub use footprint::{
 };
 pub use instance_bloat::{InstanceBloatDetector, InstanceBloatWarning, InstanceBloatWarningKind};
 pub use instruction_profiler::{InstructionProfiler, InstructionStep};
+pub use invariant_runner::*;
 pub use memory::{AllocationProfile, AllocationReport, MemoryPressureAuditor};
 pub use memory_profiler::{MemoryProfileReport, MemoryProfiler, MemoryStep};
 pub use namespace_auditor::{NamespaceAuditor, NamespaceReport};

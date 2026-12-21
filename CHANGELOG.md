@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `InvariantRegistry` and `InvariantRunner` in `soroban-testkit-core`, which register named protocol invariants as `Fn(&Env) -> Result<(), String>` closures or `Invariant` trait objects with `Critical`/`Warning` severity, aggregate every violation at each step into an `InvariantAuditReport`, panic with a formatted summary table when a Critical invariant fails, and retain per-step pass/fail history across multi-step scenarios ([#279](https://github.com/stellar-crucible/soroban-testkit/issues/279))
 - `CallTreeExporter` in `soroban-testkit-core` (also `CallTracer::exporter`), which attributes self and cumulative CPU and memory to every traced frame, marks hot frames and exports Mermaid `flowchart TD`, Graphviz DOT, folded flamegraph stacks and JSON ([#290](https://github.com/stellar-crucible/soroban-testkit/issues/290))
 - `StatisticalBudgetReport` and `BudgetDistribution` in `soroban-testkit-core`, which summarise many `BudgetSnapshot` samples (min, mean, p50, p95, p99, max, variance), flag `p95`/`p99` regressions against a baseline and report Welch's t for the mean ([#288](https://github.com/stellar-crucible/soroban-testkit/issues/288))
 - `ErrorCoverageMatrix` in `soroban-testkit-core`, which counts how often each declared `#[contracterror]` variant was observed, lists untouched and undeclared codes, renders Markdown and JSON, and fails below a minimum coverage percentage ([#286](https://github.com/stellar-crucible/soroban-testkit/issues/286))
