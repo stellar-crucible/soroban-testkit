@@ -8,6 +8,7 @@ pub mod compatibility;
 pub mod conservation;
 pub mod corpus_minimizer;
 pub mod coverage;
+pub mod crypto_profiler;
 pub mod diagnostic_event;
 pub mod error;
 pub mod error_coverage;
@@ -112,6 +113,9 @@ pub use xdr_size_profiler::{
 pub use corpus_minimizer::{
     MinimizationResult, MinimizationStats, MinimizedReproducer, MinimizedStep, SequenceMinimizer,
     DEFAULT_MAX_ATTEMPTS,
+};
+pub use crypto_profiler::{
+    comparison_table, profile_all, CryptoCost, CryptoCostProfiler, CryptoScheme, CryptoSchemeCosts,
 };
 pub use key_lifecycle::{
     KeyLifecycleCounts, KeyLifecycleEvent, KeyLifecycleEventKind, KeyLifecycleFinding,

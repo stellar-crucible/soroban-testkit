@@ -730,6 +730,7 @@ dependencies = [
  "elliptic-curve",
  "rfc6979",
  "signature",
+ "spki",
 ]
 
 [[package]]
@@ -787,6 +788,7 @@ dependencies = [
  "ff",
  "generic-array",
  "group",
+ "pkcs8",
  "rand_core 0.6.4",
  "sec1",
  "subtle",
@@ -1203,7 +1205,9 @@ dependencies = [
  "cfg-if",
  "ecdsa",
  "elliptic-curve",
+ "once_cell",
  "sha2 0.10.9",
+ "signature",
 ]
 
 [[package]]
@@ -1707,6 +1711,7 @@ dependencies = [
  "base16ct",
  "der",
  "generic-array",
+ "pkcs8",
  "subtle",
  "zeroize",
 ]
@@ -2048,6 +2053,8 @@ dependencies = [
 name = "soroban-testkit-core"
 version = "0.5.0"
 dependencies = [
+ "ed25519-dalek",
+ "k256",
  "serde",
  "serde_json",
  "soroban-env-host",
