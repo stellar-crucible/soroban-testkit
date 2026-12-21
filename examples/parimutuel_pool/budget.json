@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "cases": {
+    "claim_payout": {
+      "cpu_insns": 287116,
+      "mem_bytes": 45847
+    },
+    "create_pool": {
+      "cpu_insns": 76395,
+      "mem_bytes": 14841
+    },
+    "finalize_outcome": {
+      "cpu_insns": 296152,
+      "mem_bytes": 49068
+    },
+    "place_bet": {
+      "cpu_insns": 316652,
+      "mem_bytes": 55204
+    }
+  }
+}
