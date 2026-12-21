@@ -52,6 +52,7 @@ pub mod orderbook;
 pub mod payload_fuzz;
 #[cfg(feature = "proptest")]
 pub mod perpetuals;
+pub mod prediction_market;
 pub mod sep41_allowance;
 #[cfg(feature = "proptest")]
 pub mod state_machine;
@@ -192,6 +193,10 @@ pub use payload_fuzz::{
 pub use perpetuals::{
     funding_rate_series, mark_index_spread, perp_position, perp_trade_sequence, settle_position,
     MarkIndexSpread, PerpPosition, PerpScenario, PerpTrade, Settlement, MAX_LEVERAGE,
+pub use prediction_market::{
+    lmsr_liquidity_params, market_test_scenario, market_trade_sequence, outcome_resolution,
+    MarketLedger, MarketTrade, Outcome, ResolutionPayout, TradeType, MAX_MARKET_OUTCOMES,
+    MAX_TRADES, MAX_TRADE_SIZE, MIN_MARKET_OUTCOMES,
 };
 #[cfg(feature = "proptest")]
 pub use sep41_allowance::{

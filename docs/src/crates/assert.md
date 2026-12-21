@@ -57,6 +57,10 @@ Fluent matchers for contract events, authorizations and storage, so assertions r
 | `assert_xdr_size_under!(&env, value, max_bytes)` | Asserts a value serializes to at most `max_bytes` XDR bytes |
 | `assert_entry_size_under!(&env, &contract, &key, max_bytes)` | Asserts a live storage entry serializes to at most `max_bytes` XDR bytes |
 | `assert_budget_diff_within!(..)` | Asserts relative gas savings between baseline and optimized closures with side-by-side failure diff table |
+| `assert_solvency!(..)` | Asserts protocol assets cover liabilities at the required reserve ratio, with a balance-sheet failure table |
+| `assert_call_trace_matches!(&trace, exact_order: [..])` | Asserts cross-contract invocation order, subsequence, forbidden callees and depth caps |
+| `assert_storage_unchanged!(env, expr)` | Asserts an expression leaves storage untouched across all tiers or one contract |
+| `assert_footprint_within!(env, matcher, expr)` | Asserts invocation read/write entry and byte footprint stays within ceilings |
 | `assert_snapshot_matches!(name, value, env)` | Serializes contract state, events or return values to canonical JSON and compares with a committed snapshot |
 | `SnapshotOptions::new()` | Exact comparison by default; opt into address normalization and recursive field removal |
 | `assert_approx_eq_bps!(observed, expected, bps)` | Observed value is within a tolerance in basis points of expected |
