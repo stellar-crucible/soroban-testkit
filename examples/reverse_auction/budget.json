@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "cases": {
+    "commit_bid": {
+      "cpu_insns": 294443,
+      "mem_bytes": 48106
+    },
+    "create_rfp": {
+      "cpu_insns": 257883,
+      "mem_bytes": 46199
+    },
+    "finalize_auction": {
+      "cpu_insns": 280104,
+      "mem_bytes": 43546
+    },
+    "reveal_bid": {
+      "cpu_insns": 123185,
+      "mem_bytes": 20290
+    }
+  }
+}

@@ -1,17 +1,71 @@
+extern crate self as soroban_testkit_fixtures;
+
+pub mod ab_harness;
+pub mod actor_pool;
+pub mod adversarial;
 pub mod archival;
+pub mod archival_restore;
+pub mod auth_matrix;
+pub mod branching;
 pub mod builder;
+pub mod checkpoint;
+pub mod circuit_breaker;
 pub mod congestion;
 pub mod consensus;
+pub mod crypto;
+pub mod deterministic_deployer;
+pub mod epoch_stepper;
 pub mod event_indexer;
+pub mod event_timeline;
 pub mod eviction;
+pub mod factory_fixture;
 pub mod failure_injector;
+pub mod fault_proxy;
 pub mod gas_exhaustion;
+pub mod ledger_seed;
 pub mod migration;
+pub mod mock;
+pub mod mock_dex;
+pub mod mock_flash_borrower;
+pub mod mock_gauge;
+pub mod mock_relayer;
+pub mod mock_timelock;
+pub mod mock_yield_strategy;
+pub mod oracle;
 pub mod profiles;
 pub mod protocol_registry;
+pub mod reentrancy;
+pub mod sac;
+pub mod sig_bundle;
+pub mod storage_compaction;
+pub mod storage_pressure;
+pub mod table_runner;
+pub mod topology;
 #[cfg(test)]
 mod ttl_tests;
+pub mod twap_oracle;
+pub mod upgrade;
+pub mod weird_tokens;
 
+pub use ab_harness::{
+    AbBudget, AbComparisonHarness, AbComparisonReport, AbStepOutcome, EquivalenceMode, Side,
+    StepObservation,
+};
+pub use actor_pool::{
+    ActionStep, Actor, ActorPool, DeterministicScheduler, FailureKind, FundingRecord, RoundMetrics,
+    RoundStep, ScheduleFailure, SchedulePlan, ScheduleReport, ScheduledAction,
+};
+pub use auth_matrix::{
+    AuthMatrixError, AuthMatrixReport, AuthMatrixRunner, MatrixCell, MatrixEntry, Role,
+    RoleGatedContract, RoleGatedContractClient,
+};
+pub use branching::BranchingContext;
+pub use builder::TestContextBuilder;
+pub use checkpoint::ContextCheckpoint;
+pub use circuit_breaker::{
+    CircuitBreakerError, LeakyPausableContract, PausableContract, PausableContractClient,
+    PauseCheck, PauseMatrixHarness, PauseMatrixReport, PausePhase,
+};
 pub use congestion::{
     CongestionSimulator, DelayReport, DEFAULT_BASE_FEE_STROOPS, DEFAULT_SECONDS_PER_LEDGER,
 };
@@ -20,29 +74,106 @@ pub use consensus::{
     DEFAULT_MAX_CLOSE_INTERVAL_MS, DEFAULT_MIN_CLOSE_INTERVAL_MS, DEFAULT_QUORUM, DEFAULT_SEED,
     DEFAULT_VALIDATORS, QUORUM_ACCEPTANCE_SIGMA,
 };
+pub use deterministic_deployer::{DeterministicDeployer, SaltHierarchy};
 
 pub use migration::{MigrationError, MigrationRecord, MigrationRunner};
+pub use mock::{MockContract, MockContractBuilder, MockContractType};
+pub use mock_flash_borrower::{
+    BorrowerMode, CallbackRecord, FlashLoanError, FlashToken, FlashTokenClient, MockFlashBorrower,
+    MockFlashBorrowerContract, MockFlashBorrowerContractClient, MockFlashLender,
+    MockFlashLenderClient,
+};
+pub use mock_gauge::{GaugeError, GaugeSnapshot, MockGauge, MockGaugeClient, MockGaugeFixture};
+pub use mock_relayer::{
+    Attestation, BridgeError, MerkleTreeFixture, MockBridgeReceiver, MockBridgeReceiverClient,
+    MockRelayerFixture, RelayBatch, RelayPacket, RelayedMessage, ValidatorSignature,
+};
+pub use mock_timelock::{
+    MockTimelock, MockTimelockClient, Proposal, ProposalStatus, TimelockError, TimelockFixture,
+};
+pub use mock_yield_strategy::{
+    MockYieldStrategy, MockYieldStrategyClient, MockYieldStrategyFixture, StrategyAccounting,
+    YieldProfile, YieldStrategyError, SECONDS_PER_YEAR,
+};
+pub use oracle::{
+    AssetPrice, MockPriceOracle, MockPriceOracleClient, OracleError, OracleHarness, Sep40Asset,
+    Sep40PriceData,
+};
 pub use profiles::NetworkProfile;
+
+pub use adversarial::{
+    assert_attack_unprofitable, ActorRole, AdversarialScenarioHarness, ScenarioReport, StepReport,
+};
+pub use archival_restore::{
+    estimate_restoration_fee, ArchivalAdvanceReport, ArchivalError, ArchivalProtocol,
+    ArchivalRestoreHarness, RestorationEvent,
+};
+pub use ledger_seed::{
+    ContractSeed, LedgerSeed, LedgerSeedError, LedgerSeedLoader, LedgerSeedMetadata,
+    RehydratedSeed, SeedStorageEntry, SeedValue, LEDGER_SEED_SCHEMA_VERSION,
+};
 pub use protocol_registry::{
     ConsumerContract, ProtocolRegistryContract, ProtocolRegistryContractClient,
     ProtocolRegistryError, ProtocolRegistryHarness, ProtocolUpgradeLogEntry, ServiceRecord,
     ServiceRole, ServiceUpgradeRecord, UpgradeProxyContract, UpgradeProxyContractClient,
 };
+pub use sig_bundle::{
+    corrupt_signature, duplicate_ed25519_signer, duplicate_secp256k1_signer, malleate_s,
+    swap_ed25519_signer, swap_secp256k1_signer, truncate_ed25519_quorum, truncate_secp256k1_quorum,
+    Ed25519SignatureEntry, Secp256k1SignatureEntry, SignatureBundleFixture,
+};
+pub use soroban_testkit_fixtures_macros::{mock_contract, testkit_fixture};
+pub use storage_compaction::{StorageCompactionReport, StorageCompactor};
+pub use storage_pressure::{
+    CalibratedEntry, CeilingBreach, PressureLevel, PressureMeasurement, PressureReport,
+    StoragePressureFixture, LEDGER_ENTRY_CEILING_BYTES,
+};
+pub use table_runner::{CaseOutcome, CaseResult, TableTestReport, TableTestRunner, TestCaseSpec};
+pub use topology::{
+    AddressReference, ContractNode, DanglingReference, DependencyLink, InactiveContract,
+    TopologyReport, TopologyValidator, UninitializedLink,
+};
+pub use twap_oracle::{FlashSpikeReport, PriceObservation, TwapOracleError, TwapOracleFixture};
+pub use upgrade::{
+    deploy_uploaded, ContractUpgradeHarness, MigrationOutcome, UpgradeError, UpgradeRecord,
+};
 
 pub use failure_injector::{failure_point, FailureInjector, InjectedFailure};
+pub use fault_proxy::{
+    CallRecord, InterceptingProxy, InterceptingProxyClient, InterceptingProxyFixture, ProxyError,
+    ProxyTarget, ProxyTargetClient,
+};
+pub use weird_tokens::{
+    run_weird_token_compatibility_matrix, CappedApprovalToken, CappedApprovalTokenClient,
+    CompatibilityReport, CompatibilityRow, FeeOnTransferToken, FeeOnTransferTokenClient,
+    RebasingToken, RebasingTokenClient, RevertOnZeroToken, RevertOnZeroTokenClient,
+    WeirdTokenError, WeirdTokenSuite,
+};
 
+use soroban_env_host::HostError;
 use soroban_sdk::testutils::{Address as _, Ledger as _};
 use soroban_sdk::xdr::ScAddress;
 use soroban_sdk::{Address, Env, IntoVal, TryFromVal as _, Val};
 pub use soroban_testkit_core::ttl::{RentThresholds, TtlExtension, TtlInspector, TtlStatus};
 use soroban_testkit_core::StorageTier;
 
+pub use epoch_stepper::{EpochStepper, DEFAULT_EPOCH_SECONDS_PER_LEDGER};
 pub use event_indexer::{
     EventIdentity, EventIndexerEmulator, EventIndexerError, EventPage, EventQuery, IndexedEvent,
 };
+pub use event_timeline::{AddressBook, EventTimelinePrinter, TimelineEntry, TimelineFilter};
 pub use eviction::StateEvictionSimulator;
+pub use factory_fixture::{ProtocolSuite, ProtocolSuiteBuilder, SuiteError, SuiteSnapshot};
 pub use gas_exhaustion::{
     ExecutionBudget, ExecutionReport, ExecutionStatus, ExhaustedResource, GasExhaustionHarness,
+};
+pub use mock_dex::{
+    MockDexContract, MockDexContractClient, MockDexError, MockDexFixture, MockDexFixtureBuilder,
+    SwapDirection, SwapRecord, BPS_DENOMINATOR, DEFAULT_FEE_BPS,
+};
+pub use sac::{
+    BalanceDeltaGuard, SacBalanceSnapshot, SacFixture, SacFixtureBuilder, SacRegistry,
+    DEFAULT_SAC_DECIMALS,
 };
 
 pub struct TestContext {
@@ -58,6 +189,8 @@ pub struct TestContext {
     /// The network conditions the builder installed and [`TestContext::reset`]
     /// re-applies to the fresh env.
     pub network_profile: NetworkProfile,
+    /// Stack of checkpoints for nested rollback support.
+    checkpoint_stack: Vec<ContextCheckpoint>,
 }
 
 impl Default for TestContext {
@@ -88,6 +221,7 @@ impl TestContext {
             users: Vec::new(),
             mock_auths: true,
             network_profile: NetworkProfile::Local,
+            checkpoint_stack: Vec::new(),
         }
     }
 
@@ -158,6 +292,18 @@ impl TestContext {
         next
     }
 
+    /// Removes expired contract storage entries from the mock host.
+    ///
+    /// Advance the ledger first with [`TestContext::advance_ledger`]. Expired
+    /// temporary entries become absent, while expired persistent entries are
+    /// removed from the mock host to simulate archival.
+    ///
+    /// # Errors
+    ///
+    /// Returns a host error if storage compaction fails.
+    pub fn prune_expired_storage(&self) -> Result<StorageCompactionReport, HostError> {
+        StorageCompactor::new(&self.env).prune_expired()
+    }
     /// Archive every entry this context's ledger has let expire, returning the
     /// simulator that holds them.
     ///
@@ -396,6 +542,137 @@ impl TestContext {
         self.users = (0..user_count)
             .map(|_| Address::generate(&self.env))
             .collect();
+    }
+
+    /// Create a checkpoint of the current environment state.
+    ///
+    /// This captures:
+    /// - Storage for all contracts (instance, persistent, temporary)
+    /// - Ledger sequence and timestamp
+    /// - Mock auth configuration
+    /// - Network profile
+    /// - Events
+    ///
+    /// Returns an opaque [`ContextCheckpoint`] that can be used with
+    /// [`TestContext::rollback_to`] to restore this exact state.
+    ///
+    /// Multiple checkpoints can be created and they form a stack.
+    /// Use [`TestContext::rollback_to`] to restore to a specific checkpoint.
+    pub fn checkpoint(&mut self) -> ContextCheckpoint {
+        let checkpoint = crate::checkpoint::ContextCheckpoint::capture(
+            &self.env,
+            self.mock_auths,
+            self.network_profile,
+        );
+        self.checkpoint_stack.push(checkpoint.clone());
+        checkpoint
+    }
+
+    /// Roll back the environment to a previously created checkpoint.
+    ///
+    /// This restores:
+    /// - All contract storage (instance, persistent, temporary)
+    /// - Ledger sequence and timestamp
+    /// - Mock auth configuration
+    /// - Network profile
+    /// - Events (discards events generated after the checkpoint)
+    ///
+    /// The checkpoint must have been created by this context's [`checkpoint`] method.
+    /// After rollback, all checkpoints created after the target are discarded.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the checkpoint was not created by this context.
+    pub fn rollback_to(&mut self, checkpoint: &ContextCheckpoint) {
+        // Find the checkpoint in our stack
+        let idx = self.checkpoint_stack.iter().position(|c| {
+            c.ledger_sequence == checkpoint.ledger_sequence
+                && c.ledger_timestamp == checkpoint.ledger_timestamp
+                && c.mock_auths == checkpoint.mock_auths
+        });
+
+        let Some(idx) = idx else {
+            panic!("Attempted to rollback to a checkpoint not created by this context");
+        };
+
+        // Restore the checkpoint
+        checkpoint.restore(&self.env);
+
+        // Restore auth mocking
+        if checkpoint.mock_auths {
+            self.env.mock_all_auths();
+        }
+
+        // Restore network profile
+        checkpoint.network_profile.apply(&self.env);
+
+        // Truncate the checkpoint stack to remove checkpoints after the target
+        self.checkpoint_stack.truncate(idx + 1);
+    }
+
+    /// Get the number of checkpoints in the stack.
+    pub fn checkpoint_count(&self) -> usize {
+        self.checkpoint_stack.len()
+    }
+
+    /// Clear all checkpoints.
+    pub fn clear_checkpoints(&mut self) {
+        self.checkpoint_stack.clear();
+    }
+
+    /// Start building a Stellar Asset Contract fixture on this context's `Env`,
+    /// pre-configured with `self.admin` as the asset administrator.
+    pub fn register_sac(&self, symbol: impl Into<String>) -> SacFixtureBuilder<'_> {
+        SacFixture::builder(&self.env)
+            .symbol(symbol)
+            .admin(self.admin.clone())
+    }
+
+    /// Create an empty multi-asset [`SacRegistry`] bound to this context's
+    /// `Env` and `admin`.
+    pub fn sac_registry(&self) -> SacRegistry {
+        SacRegistry::from_context(self)
+    }
+
+    /// Generates a cryptographically signed authorization entry for testing invocation verification.
+    ///
+    /// Constructs a valid [`soroban_sdk::testutils::AuthorizedInvocation`] for `contract::function(args)`
+    /// and signs the authorization digest using `signer`.
+    pub fn generate_signed_auth(
+        &self,
+        signer: &crypto::SignerKeypair,
+        contract: &Address,
+        function: soroban_sdk::Symbol,
+        args: soroban_sdk::Vec<soroban_sdk::Val>,
+    ) -> crypto::SignedAuth {
+        self.generate_signed_auth_with_nonce(signer, contract, function, args, 0)
+    }
+
+    /// Generates a signed authorization entry with an explicit nonce for replay testing.
+    pub fn generate_signed_auth_with_nonce(
+        &self,
+        signer: &crypto::SignerKeypair,
+        contract: &Address,
+        function: soroban_sdk::Symbol,
+        args: soroban_sdk::Vec<soroban_sdk::Val>,
+        nonce: u64,
+    ) -> crypto::SignedAuth {
+        use soroban_sdk::testutils::{AuthorizedFunction, AuthorizedInvocation};
+
+        let message = crypto::construct_auth_message(&self.env, contract, &function, &args, nonce);
+        let signature = signer.sign(&message);
+        let invocation = AuthorizedInvocation {
+            function: AuthorizedFunction::Contract((contract.clone(), function, args)),
+            sub_invocations: Vec::new(),
+        };
+
+        crypto::SignedAuth {
+            invocation,
+            signer: signer.address().clone(),
+            signature,
+            message,
+            nonce,
+        }
     }
 }
 
@@ -785,5 +1062,25 @@ mod tests {
             .chain(ctx.users.iter())
             .map(ScAddress::from)
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod fixture_macro_tests {
+    use crate::testkit_fixture;
+    use crate::NetworkProfile;
+
+    #[testkit_fixture(users = 4, ledger = 1000, profile = "testnet")]
+    fn parameterized_fixture_injects_configured_context() {
+        assert_eq!(ctx.users.len(), 4);
+        assert_eq!(ctx.sequence(), 1000);
+        assert_eq!(ctx.network_profile, NetworkProfile::Testnet);
+    }
+
+    #[testkit_fixture]
+    fn default_fixture_injects_local_context() {
+        assert_eq!(ctx.users.len(), 1);
+        assert_eq!(ctx.sequence(), 0);
+        assert_eq!(ctx.network_profile, NetworkProfile::Local);
     }
 }

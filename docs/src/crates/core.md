@@ -1,12 +1,39 @@
 # soroban-testkit-core
 
+Budget tracking, error decoding, storage inspection, contract dependency graphs,
+WASM analysis and host execution profiling — the primitives the rest of Testkit is built on.
+
+<div class="tk-spec">
+  <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-core</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · wasm · profiler · reentrancy · conservation · error_coverage · bench_stats · call_tree_export</span></div>
 Budget tracking, error decoding, storage inspection and contract dependency graphs — the primitives the rest of Testkit is built on.
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-core</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · reentrancy · conservation</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · diagnostic_event · instruction_profiler · error · storage · dependency · footprint · reentrancy · conservation</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Dependencies</span><span class="tk-spec__value">soroban-sdk · soroban-env-host · serde · serde_json</span></div>
 </div>
+
+## Instance storage bloat
+
+`InstanceBloatDetector` measures the XDR byte footprint of instance keys after
+test invocations and reports oversized values or growing vectors/maps:
+
+```rust
+use soroban_testkit_core::InstanceBloatDetector;
+
+let mut detector = InstanceBloatDetector::start(&env, &contract);
+// Run one or more contract calls...
+detector.checkpoint(&env, &contract, "after workflow");
+
+detector.assert_no_bloat(&env, &contract);
+println!("{}", detector.report(&env, &contract));
+```
+
+The default threshold is 64 KiB. Use
+`InstanceBloatDetector::with_threshold(bytes)` for a project-specific limit.
+Warnings include the exact key name and distinguish a threshold breach from a
+dynamically growing vector or map.
 
 ## API at a glance
 
@@ -19,6 +46,8 @@ Budget tracking, error decoding, storage inspection and contract dependency grap
 | `BudgetMetric` | Which resource a violation was measured against — `Cpu` or `Memory`, and the `cpu_insns` / `mem_bytes` word `as_str()` prints for it |
 | `BudgetBaseline` | Recorded costs per case, loaded from and saved to a JSON file |
 | `budget_guard!` | Macro form of the guard around a single invocation |
+| `InstructionProfiler` | CPU instruction deltas across labeled checkpoints, with text and Markdown reports |
+| `InstructionStep` | One labeled segment and its consumed CPU instructions |
 | `MemoryPressureAuditor` | Measures what each invocation allocated, copied and kept live; `measure()` returns the call's value |
 | `AllocationProfile` | One invocation's allocations, allocated bytes, peak live bytes, copied bytes, churn ratio and efficiency score |
 | `AllocationReport` | Every measured profile, the hotspot filter and the Markdown report |
@@ -36,6 +65,10 @@ Budget tracking, error decoding, storage inspection and contract dependency grap
 | `DependencyEdge` | One caller → callee edge with its call count and functions |
 | `DependencyCycle` | A closed call chain such as `A -> B -> C -> A`, with self-recursion as `A -> A` |
 | `storage-footprint-diff` | Binary wrapping `StorageFootprintDiff` for CI |
+| `BudgetDiff`, `BudgetCaseDiff` | Base vs head baselines: signed deltas, growth percent, a Markdown report and the cases past a threshold |
+| `budget-diff` | Binary wrapping `BudgetDiff` for CI |
+| `HostExecutionProfiler`, `HostExecutionSummary` | Repeated call latency and explicit host-operation measurements |
+| `WasmSectionAnalyzer`, `WasmAnalysis` | WASM section sizes, deployment limits and debug/bloat warnings |
 | `StorageFragmentationAnalyzer` | Analyzes key-to-value serialization overhead, detects fragmentation, and estimates Stroop savings |
 | `FragmentationReport` | Comprehensive metrics across tiers, high-overhead alerts, and Markdown recommendations |
 | `StackDepthAuditor` | Reconstructs a contract call chain from host diagnostic events and checks it against a depth cap |
@@ -47,15 +80,28 @@ Budget tracking, error decoding, storage inspection and contract dependency grap
 | `LockState` | `Uninitialized`, `Locked`, or `Unlocked` reentrancy guard states |
 | `ReentrancyReport` | Comprehensive violation diagnostics and visual ASCII state access ordering timelines |
 | `ReentrancyViolation` | Flagged uninitialized, unlocked, premature release, dangling, or indirect reentrant calls |
+| `ReentrancyDetector` | Watches one invocation for CEI ordering flaws and re-entry attempts, scoped by `monitor(label, closure)` |
+| `DetectorViolation`, `DetectorViolationKind` | One detector finding: `CeiViolation` or `ReentrancyAttempt` |
+| `MockReentrantAttacker` | Test contract that publishes a re-entry attempt against a target contract |
+| `emit_storage_read`, `emit_storage_write`, `emit_external_call`, `emit_reentry_attempt` | Emit the detector's instrumentation contract events |
 | `CoverageAuditor` | Detects uninvoked functions and dead code across contract WASM, spec XDR, and client definitions |
 | `CoverageReport` | Aggregates execution metrics, coverage percentages, Markdown tables, and plaintext summaries |
 | `ClientDefinition` | Typed representation of contract client entry points for coverage auditing |
 | `client_definition!` | Macro for concise client entry point declaration |
 | `CallTracer` | Recovers the cross-contract call tree of an invocation: depth, contract, function, metered CPU/memory and outcome per frame; renders ASCII trees and Mermaid sequence diagrams |
 | `TraceFrame`, `CallOutcome` | One traced contract frame, and whether it returned, failed (with the host error) or is unknown |
+| `ErrorCoverageMatrix` | Hit counts per declared `#[contracterror]` code, the variants nothing triggered, and a minimum-coverage gate |
+| `ErrorCoverageReport`, `VariantCoverage`, `UndeclaredError` | The matrix as serialisable data |
+| `StatisticalBudgetReport`, `BudgetDistribution`, `MetricStats` | Min, mean, percentiles, max and variance of CPU and memory over many samples, as Markdown and JSON |
+| `StatisticalComparison`, `PercentileShift`, `WelchTest` | A run against a baseline distribution, flagging `p95`/`p99` growth |
+| `CallTreeExporter`, `CallTreeNode` | A `CallTracer` tree with self and cumulative cost per frame and hot frames marked, as Mermaid, DOT, folded stacks or JSON |
 | `TtlInspector` | Live TTL of a storage entry in any tier, read without triggering eviction or auto-restore, with the ledger's rent thresholds |
 | `TtlStatus`, `RentThresholds` | `Live` / `Expired` (temporary) / `Archived` (persistent, instance), and the ledger's min/max TTL parameters |
 | `TtlExtension` | An entry's TTL before and after a call, checked against the host's `extend_ttl` rules |
+| `DiagnosticEventAuditor` | Inspects host diagnostic events, categorizes them, enforces count limits, and flags suspicious payloads |
+| `DiagnosticEventReport` | Structured audit result with counts, categories, events, and findings; renders text logs |
+| `InstanceBloatDetector` | Instance-storage footprint and dynamically growing collection diagnostics |
+| `InstanceBloatWarning` | A threshold or collection-growth diagnostic naming the exact storage key |
 
 ## Budget snapshots
 
@@ -81,6 +127,31 @@ zero, so a later snapshot that reads smaller never underflows an assertion.
   <span class="tk-callout__title">SDK v28 note</span>
   <p><code>env.budget()</code> is deprecated; go through <code>env.cost_estimate()</code>. And read the numbers as a comparison between builds rather than as a fee quote: a contract registered as a native test contract is never metered through the VM, so wasm instantiation, execution and rent reads are absent from the reading.</p>
 </div>
+
+## Profiling labeled instruction steps
+
+`InstructionProfiler` samples the environment's cumulative CPU instruction
+meter. Each checkpoint attributes the work since the previous checkpoint to
+its label, so place checkpoints around the operations you want to compare:
+
+```rust
+use soroban_testkit_core::InstructionProfiler;
+
+let mut profiler = InstructionProfiler::new(&env);
+client.prepare();
+profiler.checkpoint("prepare");
+client.execute();
+profiler.checkpoint("execute");
+
+println!("{}", profiler.format_text(25));
+println!("{}", profiler.format_markdown(25));
+```
+
+Both reports show each segment's instruction count and share of the measured
+total; segments consuming strictly more than the chosen percentage are marked
+`HOT`. `hot_paths_over(25)` returns those segments directly. The profiler
+measures work charged to Soroban's host budget; ordinary Rust code executed
+outside a host call is not metered by the SDK.
 
 ## Guards: turning a measurement into a limit
 
@@ -338,6 +409,58 @@ assert_storage_tier!(&env, &contract, "balances:*", StorageTier::Persistent);
   <p>A snapshot covers one contract only: other contracts' data, the WASM <code>ContractCode</code> entry and ledger entries the contract does not own are never included. Account addresses own no contract data, so they capture as empty instead of failing.</p>
 </div>
 
+## WASM section analysis
+
+`WasmSectionAnalyzer` validates the WebAssembly 1.0 header, walks standard
+binary sections and reports each section's payload size:
+
+```rust
+use soroban_testkit_core::wasm::WasmSectionAnalyzer;
+
+let wasm = std::fs::read("target/wasm32v1-none/release/contract.wasm")?;
+let report = WasmSectionAnalyzer::new(64 * 1024).analyze(&wasm)?;
+
+println!("{}", report.to_markdown());
+for warning in &report.warnings {
+    eprintln!("warning: {warning}");
+}
+```
+
+The report includes Code, Type, Function, Table, Memory, Data and Custom
+sections. It warns when the binary reaches 90% of the configured deployment
+limit, exceeds it, contains a debug/name custom section, or has oversized string
+or data sections.
+
+Use `to_json()` when section footprints feed a continuous performance artifact;
+the JSON shape is stable and contains the configured limit, total bytecode size,
+section list and warnings.
+
+## Host execution profiling
+
+`HostExecutionProfiler` repeatedly times an invocation and summarizes mean,
+p50, p95 and p99 wall-clock latency. Because stable Soroban host APIs do not
+expose per-call map/object counters, explicit counters are recorded in the
+invocation closure:
+
+```rust
+use soroban_testkit_core::profiler::HostExecutionProfiler;
+
+let summary = HostExecutionProfiler::new(100).run(|metrics| {
+    contract_client.increment(&caller, &1);
+    metrics.record_map_lookup();
+    metrics.record_object_created();
+    metrics.record_memory_copy(4_096);
+})?;
+
+println!("{}", summary.to_markdown());
+std::fs::write("host-profile.json", summary.to_json()?)?;
+```
+
+The return value contains every timing sample plus mean map lookup, object
+creation and memory-copy totals. A percentile uses nearest-rank ordering, so
+small benchmark sets are deterministic. JSON exports use the same complete
+sample and summary shape for continuous benchmarking.
+
 ## Storage Namespace Auditing
 
 When contracts compose multiple modules or traits, bare symbol keys such as
@@ -565,6 +688,128 @@ println!("Projected Stroop savings: {} Stroops", report.total_projected_stroop_s
 let markdown = report.to_markdown();
 ```
 
+## XDR size profiler and packing hints
+
+Rent and write fees are charged per XDR byte, so the way a value encodes is what
+it costs to store. `XdrSizeProfiler` measures any value exactly as
+`soroban_env_host::xdr::WriteXdr` encodes it, splits a map or `#[contracttype]`
+struct into its container header, key bytes and value bytes, and suggests
+layout changes with the bytes each one saves:
+
+```rust
+use soroban_testkit_core::{HintKind, XdrSizeProfiler};
+
+let profiler = XdrSizeProfiler::new();
+let profile = profiler.profile(&env, &position); // any #[contracttype] or SDK value
+
+println!("{} bytes, {:.0}% header and keys", profile.total_bytes, profile.overhead_ratio() * 100.0);
+for field in &profile.fields {
+    println!("{}: {} key + {} value bytes", field.name, field.key_bytes, field.value_bytes);
+}
+for hint in &profile.hints {
+    println!("{} saves {} bytes: {:?}", hint.path, hint.savings_bytes, hint.kind);
+}
+println!("{}", profile.to_markdown());
+```
+
+A `#[contracttype]` struct encodes as a map keyed by its field names, so every
+stored copy pays for those names. A unit enum variant encodes as a vector
+holding the variant name, and a `#[repr(u32)]` integer enum as a plain `u32`.
+The hints follow from that:
+
+| Hint | Meaning | Saving |
+|---|---|---|
+| `LongKey` | A field name longer than `with_max_key_len` (default 9, the `symbol_short!` limit) | Padded name length minus the padded limit |
+| `StringKey` | A string or bytes map key | Key bytes minus 8, the size of a `#[repr(u32)]` enum key |
+| `IntegerEnum` | A unit enum variant | Encoded size minus 8 |
+| `NarrowInteger` | An integer wider than the sample needs (`i128` holding `500`) | The size difference between the two types |
+| `SparseField` | A field holding `void` (an unset `Option`) that still pays for its key | Key bytes plus 4 |
+| `DuplicateValue` | The same value as an earlier field | The duplicate's key and value bytes |
+| `FlattenNesting` | A map or vector with one element | The container header, plus the inner key for a map |
+
+Hints come from one sample value. `NarrowInteger` says what the sample holds,
+not what the field may need to hold, and two hints on the same field do not add
+up.
+
+### Comparing two layouts
+
+`compare` measures two candidate layouts of the same data and prices the
+difference as a year of persistent rent. Pricing uses the same arithmetic as
+[`FootprintSnapshot::rent_estimate`](#rent-projection-and-the-summary-table),
+over `LEDGERS_PER_YEAR` (6,307,200 five-second ledgers) by default:
+
+```rust
+let comparison = XdrSizeProfiler::new().compare(&env, &by_string_key, &by_enum_key);
+assert_eq!(comparison.byte_savings, 28);
+println!("saves {} stroops a year", comparison.rent_savings());
+println!("{}", comparison.to_markdown());
+```
+
+`with_ledgers` changes the horizon and `with_rent_parameters` the fee
+parameters. `byte_savings` and `rent_savings` are negative when the candidate is
+larger.
+
+## Ledger state root and snapshot comparison
+
+`LedgerStateHasher` folds the live storage of one or more contracts into a
+32-byte SHA-256 root, so two ledger states can be checked for equivalence with
+one comparison. That suits refactors and differential implementations: run the
+same workflow against both and compare roots.
+
+```rust
+use soroban_testkit_core::{diff_roots, HashOptions, LedgerStateHasher};
+
+let hasher = LedgerStateHasher::new();
+let before = hasher.capture(&env, &[vault.clone(), token.clone()]);
+// ... run the workflow ...
+let after = hasher.capture(&env, &[vault, token]);
+
+let diff = diff_roots(&before, &after);
+if !diff.is_equal() {
+    panic!("{}", diff.to_markdown());
+}
+```
+
+The root is canonical:
+
+- every live entry is one leaf, with instance storage unfolded into one leaf
+  per key;
+- leaves are sorted by contract, storage tier and the key's XDR bytes, so the
+  order writes happened in never reaches the hash;
+- a leaf hashes the contract, the tier and the key and value as length-prefixed
+  XDR, but not the ledger entry around them, so the host's
+  `last_modified_ledger_seq` stamp is not part of the state;
+- leaves and nodes combine in a binary Merkle tree with separate leaf and node
+  prefixes, and an empty state hashes to the SHA-256 of no bytes.
+
+`diff_roots` returns at once when the roots match. When they differ it walks
+both snapshots and reports each differing key as `Added`, `Removed`,
+`ValueChanged` or `TtlChanged`, with the contract, tier, and before and after
+values. `to_markdown` renders both roots and that table.
+
+`HashOptions` controls what goes into the root:
+
+```rust
+let options = HashOptions::new()
+    .include_ttl(true)                              // TTL-only changes move the root
+    .exclude_key(&env, &symbol_short!("updated"))   // a volatile timestamp
+    .exclude_tier(StorageTier::Temporary)           // session data
+    .positional_contracts(true);                    // compare two deployments
+let hasher = LedgerStateHasher::with_options(options);
+```
+
+TTLs are left out by default, so extending an entry's lifetime does not change
+the root. With `positional_contracts`, a contract is identified by its position
+in the list given to `capture` instead of by its address, so two
+implementations deployed at different addresses can be compared. The contract's
+Wasm hash is never hashed: two implementations hold equivalent state when their
+storage agrees. Snapshots hashed under different options are flagged in
+`StateDiff::options_differ`, because their roots are not comparable.
+
+The SHA-256 is implemented in the crate rather than taken from a new
+dependency. Its tests pin it to the FIPS 180-4 vectors and to the host's own
+`env.crypto().sha256` at every padding boundary.
+
 ## Call-stack depth auditing
 
 Deep contract composition has a hard ceiling: the host refuses one more nested
@@ -763,6 +1008,80 @@ if report.has_violations() {
 # }
 ```
 
+## Per-invocation reentrancy detection
+
+`ReentrancyDetector` answers a narrower question than the guard auditor: did one
+invocation perform an external call before finalizing state, and did any contract
+reappear on the active call stack? It owns a clone of the test `Env`, so
+`monitor(label, closure)` observes only the diagnostic events the closure
+produces and tags every finding with that label.
+
+```rust
+use soroban_testkit_core::ReentrancyDetector;
+# use soroban_sdk::Env;
+# fn withdraw(_env: &Env) {}
+
+let mut detector = ReentrancyDetector::new(&env);
+detector.monitor("vault_withdraw", || {
+    withdraw(&env);
+});
+
+assert!(!detector.has_cei_violations());
+assert!(!detector.has_reentrancy_attempts());
+assert!(!detector.has_violations());
+println!("{}", detector.report());
+detector.assert_safe();
+```
+
+A CEI violation is recorded when a frame makes an external call while it has no
+storage write yet. A re-entry attempt is recorded when `enter_frame` sees a
+contract that is already active, or when an instrumented re-entry event names a
+contract on the active stack. `violations()` returns the findings,
+`report()` renders the ordered trace with each violation, and `assert_safe()`
+panics with that report when any finding exists.
+
+### Frames and instrumentation events
+
+Call frames come from the host diagnostic stream: `fn_call` opens a frame and
+`fn_return` closes it. Storage reads and writes and explicit call/re-entry events
+come from contract events using this topic protocol:
+
+| Topic | Value |
+|-------|-------|
+| `0` | `Symbol("tk_reentry")` — protocol marker |
+| `1` | `Symbol("storage_read")`, `"storage_write"`, `"external_call"`, or `"reentry_attempt"` |
+| `2` | `Symbol(key)` for storage, or `Symbol(function)` for calls |
+| data | `()` for storage events; the other contract as `Address` for calls |
+
+The `emit_*` helpers publish exactly this shape:
+
+```rust
+use soroban_sdk::{Address, Env, Symbol};
+use soroban_testkit_core::{
+    emit_external_call, emit_reentry_attempt, emit_storage_read, emit_storage_write,
+};
+
+#[allow(deprecated)]
+fn finalize_then_call(env: &Env, token: &Address, self_address: &Address) {
+    emit_storage_read(env, Symbol::new(env, "balance"));
+    emit_storage_write(env, Symbol::new(env, "balance"));
+    emit_external_call(env, token, Symbol::new(env, "transfer"));
+    emit_reentry_attempt(env, self_address, Symbol::new(env, "withdraw"));
+}
+```
+
+`MockReentrantAttacker` is a ready-made contract whose `attempt_reentry`,
+`attack`, and `callback` methods publish a re-entry event. The host refuses a
+real recursive invocation before it opens a nested frame, so the mock simulates
+the attempt as a protocol event; the detector still reports it when the target
+contract is active.
+
+Harnesses that cannot publish contract events can record the same actions
+directly with `record_storage_read`, `record_storage_write`,
+`record_external_call`, `enter_frame`, `exit_frame`, and
+`record_reentry_attempt`. `observe()` ingests any new events from the detector's
+environment; `observe_env(&env)` switches the environment first.
+
 ## Contract function coverage auditing (`CoverageAuditor`)
 
 Integration test suites can pass with 100% green checks while failing to invoke critical administrative, recovery, or emergency functions defined in contract bytecode, leaving potential vulnerabilities unexercised.
@@ -891,6 +1210,71 @@ When uninvoked functions are detected, `report.to_markdown()` renders detailed s
 > **2 uninvoked contract entry point(s) detected.** Unexercised administrative, emergency, or recovery functions leave critical code paths untested.
 ```
 
+## Memory Allocation and Footprint Profiler
+
+The Soroban host enforces strict memory limits alongside CPU limits. Contracts with nested collections or recursive data structures frequently exhaust host memory on-chain despite passing CPU metering locally.
+
+[`MemoryProfiler`] captures memory allocation deltas, measures memory bytes metered per execution step via `env.budget().memory_bytes_cost()`, tracks host object allocations, identifies peak allocation spikes, and generates structured reports with configurable threshold warnings:
+
+```rust
+use soroban_testkit_core::memory_profiler::MemoryProfiler;
+
+let mut profiler = MemoryProfiler::new(&ctx.env)
+    .with_warning_threshold(500_000);
+
+profiler.profile_call("batch_mint", || {
+    token_client.batch_mint(&recipients, &amounts);
+});
+
+assert!(profiler.peak_memory_bytes() < 500_000);
+println!("{}", profiler.report());
+```
+
+Structured output formats:
+- Parseable text summary: `println!("{}", profiler.report())`
+- JSON profile report: `profiler.report().to_json()`
+
+## Comparative Budget Benchmarking and Diff Reporting
+
+While `budget_guard!` and `BudgetBaseline` check costs against fixed ceilings, protocol upgrades require comparative reports across versions or PRs to detect subtle gas regressions across multiple functions before merging.
+
+[`BudgetComparison`] diffs two `budget.json` baseline files, calculates delta CPU instructions, memory bytes, and percentage shifts per contract function, and flags regressions exceeding configurable thresholds (e.g. `> 5%`):
+
+```rust
+use soroban_testkit_core::budget_report::BudgetComparison;
+
+let report = BudgetComparison::diff_files("budget_base.json", "budget_head.json")?;
+println!("{}", report.to_markdown_table());
+
+if report.has_regressions_above(0.05) {
+    panic!("Gas regression detected: {}", report.summary());
+}
+```
+
+### GitHub PR Comment Markdown Table
+
+`report.to_markdown_table()` generates clean Markdown tables formatted for automated CI pull request comment injection:
+
+```markdown
+### 📊 Soroban Budget Comparison Report
+
+| Function | Status | CPU (Base → Head) | CPU Shift | Mem (Base → Head) | Mem Shift |
+|:---|:---:|:---:|:---:|:---:|:---:|
+| `batch_mint` | 🔴 Regressed | 1,000,000 → 1,120,000 | +12.0% | 50,000 → 55,000 | +10.0% |
+| `transfer` | 🟢 Improved | 500,000 → 450,000 | -10.0% | 20,000 → 18,000 | -10.0% |
+| `balance` | ⚪ Unchanged | 100,000 → 100,000 | 0.0% | 5,000 → 5,000 | 0.0% |
+```
+
+### Standalone Responsive HTML Reports
+
+`report.to_html_report()` generates a standalone HTML document with KPI summary cards, responsive tables, and visual diff bars:
+
+```rust
+let html = report.to_html_report();
+std::fs::write("target/budget_report.html", html).unwrap();
+```
+
+
 <hr class="tk-divider" />
 
 <p class="tk-muted">Next: <a href="./assert.html">soroban-testkit-assert</a> — turn these measurements into readable assertions.</p>
@@ -933,3 +1317,253 @@ discrepancy       : -1 — LEAK: 1 stroop(s) left the tracked set
 ```
 
 `check()` returns the same `ConservationReport` as `Ok`/`Err` instead of panicking, and `checkpoint()` makes the current balances the new opening position so each step of a long workflow can be checked on its own.
+
+## Diagnostic event auditing
+
+`DiagnosticEventAuditor` inspects Soroban host diagnostic events emitted during
+contract execution. It categorizes events (function call/return, error, contract,
+system diagnostic), enforces configurable count thresholds, and flags suspicious
+payload patterns or watched addresses that may indicate credential leakage.
+
+```rust,no_run
+use soroban_sdk::Env;
+use soroban_testkit_core::DiagnosticEventAuditor;
+
+let env = Env::default();
+// ... invoke contract ...
+let mut auditor = DiagnosticEventAuditor::new()
+    .with_max_total_events(200)
+    .with_max_diagnostic_events(150)
+    .watch_sensitive_address("admin", &admin);
+auditor.observe(&env);
+auditor.assert_within_limits();
+println!("{}", auditor.report().to_text());
+```
+
+Use `assert_diagnostic_count_lte` for a focused count check, and `diagnostic_log(&env)`
+for a quick formatted dump on test failure.
+
+## Contract error coverage (`ErrorCoverageMatrix`)
+
+Declare the codes a contract's `#[contracterror]` enum defines, feed the matrix
+every contract error the tests observe, and fail the build when too few variants
+were triggered:
+
+```rust,ignore
+use soroban_testkit_core::ErrorCoverageMatrix;
+
+let mut matrix = ErrorCoverageMatrix::new("vault").declare_all([
+    (VaultError::Paused as u32, "Paused"),
+    (VaultError::SlippageExceeded as u32, "SlippageExceeded"),
+    (VaultError::InvalidOracle as u32, "InvalidOracle"),
+]);
+
+matrix.record_outcome(&client.try_deposit(&user, &0)); // a `try_*` result
+matrix.record_error(VaultError::Paused);               // an error value
+matrix.record_message(panic_message);                  // "... Error(Contract, #1)"
+
+println!("{}", matrix.to_markdown());
+std::fs::write("error-coverage.json", matrix.to_json_string())?;
+matrix.assert_min_coverage(80.0);
+```
+
+Only contract errors are counted. A code that was never declared is listed as
+undeclared and does not raise the percentage, and `assert_min_coverage` fails
+for a matrix that declares nothing. Keep one matrix per contract. The test
+harness has no end-of-suite hook, so drive the failure paths from one test,
+share the matrix behind a `Mutex`, or `merge` several matrices before asserting.
+
+## Benchmark distributions (`StatisticalBudgetReport`)
+
+Measure a call many times, then compare the tail of the distribution with a
+recorded one. A regression that only some inputs reach moves `p95`/`p99` while
+`p50` stays where it was:
+
+```rust,ignore
+use soroban_testkit_core::{budget::BudgetSnapshot, StatisticalBudgetReport};
+
+let samples: Vec<BudgetSnapshot> = inputs
+    .iter()
+    .map(|amount| {
+        client.swap(amount);
+        BudgetSnapshot::last_invocation(&env)
+    })
+    .collect();
+
+let current = StatisticalBudgetReport::new("swap", samples)
+    .expect("at least one sample")
+    .with_tolerance_percent(10.0);
+let baseline = StatisticalBudgetReport::from_json(&std::fs::read_to_string("swap.json")?)?;
+
+println!("{}", current.to_markdown());
+current.compare(&baseline).assert_no_regression();
+```
+
+Percentiles are nearest-rank, so each is a measured value and
+`min <= p50 <= p95 <= p99 <= max`; below twenty samples `p95` and `p99` are the
+maximum. Variance and standard deviation use `n - 1`. A regression is `p95` or
+`p99`, CPU or memory, growing by more than the tolerance (default `0`). The
+comparison also reports Welch's t statistic for the shift in the mean, for
+reading only: it does not decide the verdict.
+
+## Call tree export (`CallTreeExporter`)
+
+Turns a [`CallTracer`](#api-at-a-glance) trace into diagrams for a pull request
+or architecture document, with each frame's own cost separated from that of its
+sub-calls:
+
+```rust,ignore
+use soroban_testkit_core::CallTracer;
+
+let trace = CallTracer::capture(&env, || router.swap(&user, &100))
+    .with_label(&router_id, "router")
+    .with_label(&pool_id, "pool");
+let export = trace.exporter().with_hot_threshold_percent(30.0);
+
+export.to_mermaid();       // flowchart TD
+export.to_dot();           // Graphviz digraph
+export.to_folded_stacks(); // input for flamegraph.pl or inferno
+export.to_json_string();   // the whole tree
+```
+
+Self costs add up exactly to the root's cumulative cost, for CPU and memory. A
+frame is **hot** when its self CPU exceeds the threshold share of its root
+(default 30%). Contract labels are escaped for Mermaid and DOT; folded stacks
+replace `;` with `:` because it separates frames there.
+
+## Unified audit dashboard (`SuiteAuditDashboard`)
+
+`SuiteAuditDashboard` aggregates findings and metrics from budget, footprint,
+TTL, reentrancy, namespace and coverage auditors into one `AuditSummary`. The
+summary renders a standalone dark-mode HTML dashboard, a GitHub pull-request
+Markdown summary and a SARIF v2.1.0 JSON report.
+
+```rust
+use soroban_testkit_core::{SeverityPolicy, SuiteAuditDashboard};
+
+let dashboard = SuiteAuditDashboard::new()
+    .with_policy(SeverityPolicy::default())
+    .add_reentrancy("vault", &reentrancy_report)
+    .add_namespace("vault", &namespace_report)
+    .add_coverage("suite", &coverage_report);
+
+let summary = dashboard.build();
+println!("grade: {:?}", summary.grade());
+std::fs::write("target/audit.html", summary.to_html()).unwrap();
+std::fs::write("target/audit.sarif", summary.to_sarif()).unwrap();
+let exit_code = summary.exit_code(&SeverityPolicy::default());
+```
+
+Partial dashboards are supported: only the sections that ran appear in the
+HTML, Markdown and SARIF outputs. Grades run from `A` to `F` based on the
+weighted severity of findings. `SeverityPolicy` sets the warning and failure
+thresholds and the warning exit code.
+
+## Upgrade pre-flight auditor (`UpgradePreflightAuditor`)
+
+`UpgradePreflightAuditor` checks a contract's live `Env` state before an
+upgrade. It checks instance TTL headroom, schema version key presence, oversized
+storage entries near 64 KiB, and non-empty admin/guardian configuration. The
+resulting `PreflightReport` has pass, warning and blocking failure items and
+renders a Markdown release checklist for governance proposals.
+
+```rust
+use soroban_testkit_core::{PreflightRule, UpgradePreflightAuditor};
+
+let auditor = UpgradePreflightAuditor::new()
+    .with_min_instance_ttl(100_000)
+    .with_max_entry_bytes(64 * 1024)
+    .with_schema_key("schema_version")
+    .require_config_key("admin")
+    .add_rule(PreflightRule::blocking("custom_guard", |env, contract| {
+        Ok("custom guard passed".to_string())
+    }));
+
+let report = auditor.audit(&env, &contract);
+assert!(report.is_ready());
+println!("{}", report.to_markdown());
+```
+
+## WASM ABI / env-meta auditor (`WasmEnvMetaAuditor`)
+
+`WasmEnvMetaAuditor` parses a raw contract WASM binary without a runtime: it
+reads the `contractenvmetav0` custom section for the declared protocol
+interface version, lists imported host modules/functions and exported
+functions, and fails checks for protocol-version mismatches against configured
+bounds, imports from unexpected modules, floating-point or non-deterministic
+import names, and binaries over the 64 KiB limit. Malformed binaries return a
+typed `WasmAbiError`; rule violations on well-formed artifacts are failing
+checks in the `WasmAbiReport`, not errors. `diff_wasm_abi` compares two
+artifacts for added/removed exports and imports, protocol versions and size
+growth.
+
+```rust
+use soroban_testkit_core::WasmEnvMetaAuditor;
+
+let report = WasmEnvMetaAuditor::new()
+    .with_protocol_bounds(21, 23)
+    .audit(&wasm_bytes)?;
+assert!(report.passed(), "{}", report.to_markdown());
+println!("{}", report.to_json());
+```
+
+## Gas scaling regression analyzer (`ComplexityScalingAnalyzer`)
+
+`ComplexityScalingAnalyzer` fits `O(1)`, `O(N)`, `O(N log N)` and `O(N^2)`
+models to `(input_size, BudgetSnapshot)` samples (capture one snapshot per
+input size with `BudgetSnapshot::last_invocation`), separately for CPU and
+memory. It extrapolates the largest safe input size `N_max` before the
+Mainnet CPU (100M) or memory (40 MiB) limits, flags super-linear growth, and
+renders a diagnostic table or JSON. `assert_n_max_at_least` fails a test when
+`N_max` drops below a configured target, catching accidental quadratic loops
+that only blow the budget at production input sizes.
+
+```rust
+use soroban_testkit_core::ComplexityScalingAnalyzer;
+
+let report = ComplexityScalingAnalyzer::new()
+    .with_target_n(100)
+    .analyze(&samples)?;
+report.assert_target_met();
+println!("{}", report.render_markdown());
+```
+
+## Storage key lifecycle tracker (`KeyLifecycleTracker`)
+
+`KeyLifecycleTracker` records `Created`, `Updated`, `TtlExtended`, `Expired`
+and `Deleted` events per storage key, with the exact ledger sequence and tier
+of every transition. Keys declared with `expect_cleanup` that are still live
+at audit time are reported as orphans, and persistent keys written repeatedly
+without ever receiving a TTL extension are flagged as unrenewed. The report
+renders a per-key lifecycle timeline table and JSON.
+
+```rust
+use soroban_testkit_core::{KeyLifecycleTracker, StorageTier};
+
+let mut tracker = KeyLifecycleTracker::new();
+tracker.expect_cleanup("session:42");
+tracker.created("session:42", StorageTier::Persistent, 1_000);
+tracker.ttl_extended("session:42", StorageTier::Persistent, 1_100, 100_000);
+tracker.deleted("session:42", StorageTier::Persistent, 1_200);
+assert!(tracker.audit().is_clean());
+```
+
+## Fuzz-corpus minimizer (`SequenceMinimizer`)
+
+`SequenceMinimizer` runs deterministic delta-debugging (`ddmin`) over a
+`Clone` action sequence: given a predicate that returns `true` while the
+failure reproduces, it shrinks a long failing sequence to a 1-minimal
+subsequence (removing any surviving step breaks reproduction), subject to a
+predicate-attempt budget so it always terminates in CI. The minimized
+reproducer serializes to JSON with the original step indices and reduction
+statistics (`original_len`, `minimized_len`, `attempts`).
+
+```rust
+use soroban_testkit_core::SequenceMinimizer;
+
+let result = SequenceMinimizer::new()
+    .with_max_attempts(1_000)
+    .minimize(&actions, |candidate| reproduces_failure(candidate));
+assert!(result.stats.reproduced);
+println!("{}", result.to_json_string().unwrap());
+```
