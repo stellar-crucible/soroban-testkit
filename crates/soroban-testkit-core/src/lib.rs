@@ -1,4 +1,5 @@
 pub mod audit_dashboard;
+pub mod auth_auditor;
 pub mod bench_stats;
 pub mod budget;
 pub mod budget_report;
@@ -38,6 +39,10 @@ pub mod xdr_size_profiler;
 pub use audit_dashboard::{
     AuditExitStatus, AuditFinding, AuditGrade, AuditKind, AuditMetric, AuditSection, AuditSummary,
     Severity, SeverityPolicy, SuiteAuditDashboard,
+};
+pub use auth_auditor::{
+    AuthPathStep, AuthPolicy, AuthReport, AuthSurfaceAuditor, AuthViolation, AuthViolationKind,
+    PrivilegeEntry, DEFAULT_ADMIN_ROLE, DEFAULT_MAX_NESTING_DEPTH, WILDCARD_ARGUMENT_TOKENS,
 };
 pub use bench_stats::{
     BudgetDistribution, MetricStats, PercentileShift, StatisticalBudgetReport,
