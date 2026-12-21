@@ -102,6 +102,8 @@ dynamically growing vector or map.
 | `DiagnosticEventReport` | Structured audit result with counts, categories, events, and findings; renders text logs |
 | `InstanceBloatDetector` | Instance-storage footprint and dynamically growing collection diagnostics |
 | `InstanceBloatWarning` | A threshold or collection-growth diagnostic naming the exact storage key |
+| `AuthSurfaceAuditor`, `AuthPolicy` | Audits recorded `Env::auths()` trees into a privilege map and flags policy violations |
+| `AuthReport`, `PrivilegeEntry`, `AuthViolation` | Privilege matrix, violation call paths, and Markdown/JSON export |
 
 ## Budget snapshots
 
@@ -487,6 +489,56 @@ like `admin` are flagged as collision risks. A collision is reported when the
 same key is written by two independent modules. `report.modules()` returns the
 full key map, while `NamespaceAuditor::from_entries` infers module ownership
 from a `StorageEntry` snapshot.
+
+## Authorization surface auditing
+
+Complex cross-contract routers can require overly broad authorizations, or let
+an intermediate contract call a privileged admin function on a downstream
+contract. `AuthSurfaceAuditor` reads the `AuthorizedInvocation` trees recorded
+in `Env::auths()` across test runs, builds a privilege map of
+`(caller_role, contract, function, sub_invocations)`, and checks them against a
+declarative `AuthPolicy`.
+
+```rust
+use soroban_testkit_core::{AuthPolicy, AuthSurfaceAuditor};
+
+let policy = AuthPolicy::new()
+    .label(&router, "router")
+    .label(&vault, "vault")
+    .label(&token, "token")
+    .label(&user, "alice")
+    .role(&user, "user")
+    .allow("user", "router", "swap")
+    .allow("router", "vault", "settle")
+    .allow("vault", "token", "transfer")
+    .admin_function("vault", "set_admin")
+    .require_scoped_args("vault", "settle")
+    .max_nesting_depth(3);
+
+let mut auditor = AuthSurfaceAuditor::new(policy);
+auditor.record_env(&env); // call once per test run to aggregate
+
+let report = auditor.audit();
+assert!(report.is_compliant(), "{}", report.to_markdown());
+println!("{}", report.to_markdown());
+println!("{}", report.to_json_string());
+```
+
+The policy flags five kinds of violation:
+
+| Kind | Meaning |
+|------|---------|
+| `UnauthorizedPrivilegeCrossing` | A root call is not allowed for the invoker's role |
+| `UnapprovedSubInvocationTarget` | A nested sub-invocation reaches a target its caller is not allowed to call |
+| `UnexpectedAdminCall` | An admin function is called by a non-admin role, or by an intermediate contract instead of a root invoker |
+| `WildcardArgumentAuthorization` | An authorization contains a wildcard marker (`*`, `any`, `all`) or an empty argument list for a target that requires scoped arguments |
+| `ExcessiveNestingDepth` | Sub-invocation nesting is deeper than `max_nesting_depth` |
+
+Every violation carries the exact path from the invoker to the offending call,
+for example `alice [user] -> router::swap -> vault::settle -> token::transfer`.
+A rule's `caller` is the invoker's role for a root call and the calling
+contract's label for a sub-invocation. `record_env` can be called after each
+invocation to aggregate multiple test runs into one privilege matrix.
 
 ## Storage footprint diffs in CI
 
