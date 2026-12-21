@@ -50,6 +50,8 @@ pub mod nft;
 pub mod orderbook;
 #[cfg(feature = "proptest")]
 pub mod payload_fuzz;
+#[cfg(feature = "proptest")]
+pub mod prediction_market;
 pub mod sep41_allowance;
 #[cfg(feature = "proptest")]
 pub mod state_machine;
@@ -185,6 +187,12 @@ pub use orderbook::{
 #[cfg(feature = "proptest")]
 pub use payload_fuzz::{
     adversarial_string, bounded_bytes, delimiter_injection_string, domain_label_string, uri_string,
+};
+#[cfg(feature = "proptest")]
+pub use prediction_market::{
+    lmsr_liquidity_params, market_test_scenario, market_trade_sequence, outcome_resolution,
+    MarketLedger, MarketTrade, Outcome, ResolutionPayout, TradeType, MAX_MARKET_OUTCOMES,
+    MAX_TRADES, MAX_TRADE_SIZE, MIN_MARKET_OUTCOMES,
 };
 #[cfg(feature = "proptest")]
 pub use sep41_allowance::{
