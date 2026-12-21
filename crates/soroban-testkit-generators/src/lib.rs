@@ -35,15 +35,23 @@ pub mod footprint_gen;
 #[cfg(feature = "proptest")]
 pub mod governance;
 #[cfg(feature = "proptest")]
+pub mod insurance;
+#[cfg(feature = "proptest")]
 pub mod lending;
+#[cfg(feature = "proptest")]
+pub mod liquid_staking;
 #[cfg(feature = "proptest")]
 pub mod merkle;
 #[cfg(feature = "proptest")]
 pub mod multisig;
 #[cfg(feature = "proptest")]
+pub mod nft;
+#[cfg(feature = "proptest")]
 pub mod orderbook;
 #[cfg(feature = "proptest")]
 pub mod payload_fuzz;
+#[cfg(feature = "proptest")]
+pub mod prediction_market;
 pub mod sep41_allowance;
 #[cfg(feature = "proptest")]
 pub mod state_machine;
@@ -139,11 +147,23 @@ pub use governance::{
     DelegationGraph, ProposalEvent, VoterWeight, WeightDistribution,
 };
 #[cfg(feature = "proptest")]
+pub use insurance::{
+    claim_wave, cover_policy, settle_claim_wave, underwriter_stake_sequence, Claim, ClaimPayout,
+    ClaimRegime, ClaimSettlement, ClaimWave, CoverPolicy, StakeAction, UnderwriterStakeSequence,
+    MAX_CLAIMS_PER_WAVE, MAX_STAKE_ACTIONS, MIN_CLAIM_WAVE_POLICIES,
+};
+#[cfg(feature = "proptest")]
 pub use lending::{
     borrow_rate_bps, borrower_position, collateral_value, health_factor_bps, interest_rate_curve,
     lending_regime, liquidation_bonus_bps, price_shock_trajectory, underwater_position,
     BorrowerPosition, InterestRateCurve, LendingRegime, PriceShockTrajectory, ShockPattern,
     HEALTH_FACTOR_SCALE, MAX_LIQUIDATION_BONUS_BPS,
+};
+#[cfg(feature = "proptest")]
+pub use liquid_staking::{
+    exchange_rate_shock, lst_action_sequence, lst_test_scenario, shares_for_deposit,
+    shocked_underlying, slashed_amount, unbonding_lifecycle, LstAction, LstLedger, UnbondRequest,
+    BPS_DENOMINATOR, EXCHANGE_RATE_SCALE, MAX_ACTIONS, MIN_ACTIONS,
 };
 #[cfg(feature = "proptest")]
 pub use merkle::{
@@ -153,6 +173,13 @@ pub use merkle::{
 #[cfg(feature = "proptest")]
 pub use multisig::{multisig_policy, MultisigPolicy, Signer};
 #[cfg(feature = "proptest")]
+pub use nft::{
+    invalid_royalty_recipients, marketplace_listing_sequence, nft_metadata_spec, payout_royalties,
+    royalty_recipients, token_id_batch, MarketplaceAction, NftMetadataAttribute, NftMetadataSpec,
+    RoyaltyPayment, RoyaltyPayout, RoyaltyRecipient, MAX_METADATA_ATTRIBUTES, MAX_ROYALTY_BPS,
+    MAX_ROYALTY_RECIPIENTS,
+};
+#[cfg(feature = "proptest")]
 pub use orderbook::{
     crossing_order_book, crossing_order_book_with_spread, limit_order, match_market_order,
     order_book_event_stream, LimitOrder, OrderBookEvent, OrderBookSnapshot, Side,
@@ -160,6 +187,12 @@ pub use orderbook::{
 #[cfg(feature = "proptest")]
 pub use payload_fuzz::{
     adversarial_string, bounded_bytes, delimiter_injection_string, domain_label_string, uri_string,
+};
+#[cfg(feature = "proptest")]
+pub use prediction_market::{
+    lmsr_liquidity_params, market_test_scenario, market_trade_sequence, outcome_resolution,
+    MarketLedger, MarketTrade, Outcome, ResolutionPayout, TradeType, MAX_MARKET_OUTCOMES,
+    MAX_TRADES, MAX_TRADE_SIZE, MIN_MARKET_OUTCOMES,
 };
 #[cfg(feature = "proptest")]
 pub use sep41_allowance::{
