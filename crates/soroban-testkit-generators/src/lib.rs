@@ -52,6 +52,7 @@ pub mod orderbook;
 pub mod payload_fuzz;
 #[cfg(feature = "proptest")]
 pub mod portfolio;
+#[cfg(feature = "proptest")]
 pub mod prediction_market;
 pub mod sep41_allowance;
 #[cfg(feature = "proptest")]
@@ -194,6 +195,8 @@ pub use portfolio::{
     allocate_value, invalid_weights_bps, multi_asset_price_vector, normalized_weights_bps,
     rebalance_band_config, RebalanceBandConfig, MAX_ASSETS, MAX_REBALANCE_BAND_BPS,
     TOTAL_WEIGHT_BPS,
+};
+#[cfg(feature = "proptest")]
 pub use prediction_market::{
     lmsr_liquidity_params, market_test_scenario, market_trade_sequence, outcome_resolution,
     MarketLedger, MarketTrade, Outcome, ResolutionPayout, TradeType, MAX_MARKET_OUTCOMES,
