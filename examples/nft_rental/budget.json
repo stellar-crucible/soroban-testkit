@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "cases": {
+    "create_listing": {
+      "cpu_insns": 80006,
+      "mem_bytes": 16418
+    },
+    "lease_nft": {
+      "cpu_insns": 275700,
+      "mem_bytes": 48867
+    },
+    "return_nft": {
+      "cpu_insns": 420916,
+      "mem_bytes": 68628
+    }
+  }
+}
