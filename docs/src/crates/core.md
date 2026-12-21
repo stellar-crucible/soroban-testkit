@@ -35,6 +35,27 @@ The default threshold is 64 KiB. Use
 Warnings include the exact key name and distinguish a threshold breach from a
 dynamically growing vector or map.
 
+## Cryptographic host-function profiler
+
+`CryptoCostProfiler` measures CPU and memory deltas for `sha256`, `keccak256`,
+`ed25519_verify`, `secp256k1_recover`, and BLS12-381 host operations, isolating
+the crypto share of total transaction CPU:
+
+```rust
+use soroban_testkit_core::CryptoCostProfiler;
+
+let env = soroban_sdk::Env::default();
+let profiler = CryptoCostProfiler::new(&env);
+let sha = profiler.profile_sha256(b"hello");
+let table = profiler.comparison_table();
+```
+
+Batch-scaling curves (1, 4, 8, 16 signatures) and the maximum safe batch size
+under the Mainnet 100M CPU instruction cap are available via
+`ed25519_batch_curve`, `secp256k1_batch_curve`, `bls12_381_batch_curve`,
+`max_ed25519_batch`, `max_secp256k1_batch`, `max_bls12_381_batch`, and
+`mainnet_max_batches`.
+
 ## API at a glance
 
 | Type | Purpose |
