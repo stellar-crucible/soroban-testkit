@@ -1401,7 +1401,9 @@ fn transfer_args() -> impl Strategy<Value = (i128, i128)> {
 ## AMM math strategies (`amm_math`)
 
 `pool_reserves()`, `asymmetric_pool_reserves()`, `tick_range(tick_spacing)`, `sqrt_price_x64()` and `swap_hop_sequence(max_hops)` generate balanced and extreme reserve pairs, spacing-aligned tick ranges, canonical sqrt prices and multi-hop swap routes with dust-input weighting.
+## Portfolio strategies (`portfolio`)
 
+`normalized_weights_bps(n_assets)`, `rebalance_band_config()` and `multi_asset_price_vector(n_assets)` generate valid portfolio inputs for index funds and vaults. Weight vectors always sum to `10_000` bps by construction, with equal-weight and `9999 / 1` concentration edge cases; `invalid_weights_bps()` violates the sum or zero-weight rules for negative tests. `allocate_value(total, &weights)` splits value without dust loss, and `RebalanceBandConfig::is_breached` checks drift against a band.
 ## NFT royalty and marketplace strategies (`nft`)
 
 `royalty_recipients(max_bps)`, `token_id_batch(max_len)`, `nft_metadata_spec()` and `marketplace_listing_sequence()` generate valid royalty splits, unique mint batches, metadata attributes, and list/bid/accept/cancel/royalty-payout flows. Splits always satisfy `sum(bps) <= max_bps` with distinct recipient addresses and include zero-royalty, cap-boundary, and multi-recipient cases; `invalid_royalty_recipients()` always exceeds 10,000 bps for negative tests. `payout_royalties` keeps seller proceeds plus royalties equal to the sale price.
