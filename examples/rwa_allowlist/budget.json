@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "cases": {
+    "mint": {
+      "cpu_insns": 130841,
+      "mem_bytes": 21909
+    },
+    "set_kyc": {
+      "cpu_insns": 73037,
+      "mem_bytes": 11972
+    },
+    "transfer": {
+      "cpu_insns": 157751,
+      "mem_bytes": 23397
+    }
+  }
+}
