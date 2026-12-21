@@ -11,6 +11,7 @@ pub mod coverage;
 pub mod diagnostic_event;
 pub mod error;
 pub mod error_coverage;
+pub mod event_compat;
 pub mod flamegraph;
 pub mod footprint;
 pub mod instance_bloat;
@@ -65,6 +66,11 @@ pub use diagnostic_event::{
 };
 pub use error_coverage::{
     ErrorCoverageMatrix, ErrorCoverageReport, UndeclaredError, VariantCoverage,
+};
+pub use event_compat::{
+    scval_type_name, CompatMode, EventChange, EventCompatibilityChecker, EventCompatibilityReport,
+    EventDataSchema, EventFieldSchema, EventSchema, EventSchemaRegistry, EventTopicSchema,
+    RegistryError,
 };
 pub use flamegraph::{FlamegraphHotspot, GasFlamegraphGenerator};
 pub use footprint::{
