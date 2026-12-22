@@ -35,6 +35,27 @@ The default threshold is 64 KiB. Use
 Warnings include the exact key name and distinguish a threshold breach from a
 dynamically growing vector or map.
 
+## Cryptographic host-function profiler
+
+`CryptoCostProfiler` measures CPU and memory deltas for `sha256`, `keccak256`,
+`ed25519_verify`, `secp256k1_recover`, and BLS12-381 host operations, isolating
+the crypto share of total transaction CPU:
+
+```rust
+use soroban_testkit_core::CryptoCostProfiler;
+
+let env = soroban_sdk::Env::default();
+let profiler = CryptoCostProfiler::new(&env);
+let sha = profiler.profile_sha256(b"hello");
+let table = profiler.comparison_table();
+```
+
+Batch-scaling curves (1, 4, 8, 16 signatures) and the maximum safe batch size
+under the Mainnet 100M CPU instruction cap are available via
+`ed25519_batch_curve`, `secp256k1_batch_curve`, `bls12_381_batch_curve`,
+`max_ed25519_batch`, `max_secp256k1_batch`, `max_bls12_381_batch`, and
+`mainnet_max_batches`.
+
 ## API at a glance
 
 | Type | Purpose |
@@ -104,6 +125,51 @@ dynamically growing vector or map.
 | `InstanceBloatWarning` | A threshold or collection-growth diagnostic naming the exact storage key |
 | `AuthSurfaceAuditor`, `AuthPolicy` | Audits recorded `Env::auths()` trees into a privilege map and flags policy violations |
 | `AuthReport`, `PrivilegeEntry`, `AuthViolation` | Privilege matrix, violation call paths, and Markdown/JSON export |
+| `InvariantRegistry` | Named protocol invariants with `Critical` or `Warning` severity, registered as closures or `Invariant` trait objects |
+| `InvariantRunner` | Runs every invariant at each test step, aggregates all violations and keeps per-step pass/fail history |
+| `InvariantAuditReport`, `InvariantViolation` | Structured result for one step, with a summary table and `assert_all_hold` gate |
+
+## Protocol invariant runner
+
+DeFi protocols enforce 5–15 protocol-wide invariants such as solvency, share-price
+monotonicity, fee bounds and admin non-zero. `InvariantRegistry` collects those
+checks by name and severity, and `InvariantRunner` evaluates all of them at each
+step of a test scenario without stopping at the first failure.
+
+```rust
+use soroban_testkit_core::{InvariantRegistry, InvariantRunner, InvariantSeverity};
+
+let mut registry = InvariantRegistry::new();
+registry.register("solvency", InvariantSeverity::Critical, |env| {
+    // Read contract state and return Err(message) when the invariant breaks.
+    Ok(())
+});
+registry.register("fee_bound", InvariantSeverity::Warning, |env| {
+    Err("fee exceeded 30 bps".to_string())
+});
+
+let runner = InvariantRunner::new(registry);
+
+// Run after every state transition; all failures are collected.
+let report = runner.check_all(&env, "after deposit");
+assert!(report.all_hold()); // warning-only violations pass
+
+// Step history is retained for long scenarios.
+let history = runner.history();
+assert_eq!(history.len(), 1);
+
+// Any Critical failure panics with a formatted summary table.
+// runner.assert_all_hold(&env, "after withdraw");
+```
+
+`check_all(&env, step_label)` returns an `InvariantAuditReport`. Each
+`InvariantViolation` carries the step label, invariant name, severity and
+diagnostic message. A `Warning` violation is recorded but does not fail the
+step; a `Critical` violation fails `all_hold()`. `report.assert_all_hold()` or
+`runner.assert_all_hold(&env, step_label)` panics with the summary table when a
+Critical invariant fails. `runner.history()` / `runner.step_history()` returns
+one `InvariantStepRecord` per step. Closures can be replaced with any type that
+implements the `Invariant` trait via `register_invariant`.
 
 ## Budget snapshots
 

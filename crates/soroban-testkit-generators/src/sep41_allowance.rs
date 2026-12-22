@@ -236,6 +236,7 @@ mod tests {
             let client = AllowanceTokenClient::new(&env, &contract);
             client.initialize(&owner, &spender, &1_000_000);
 
+            let mut expiry: u32 = 0;
             for action in sequence {
                 match action {
                     AllowanceAction::Approve {
@@ -243,25 +244,46 @@ mod tests {
                         expiration_ledger,
                     } => {
                         client.approve(&amount, &expiration_ledger);
+                        expiry = expiration_ledger;
                     }
                     AllowanceAction::TransferFrom { amount } => {
+                        let seq = env.ledger().sequence();
+                        let expired = expiry < seq;
                         let before = client.allowance();
+                        let balance_before = client.balance();
                         let result = client.try_transfer_from(&amount);
-                        if amount > 0 && amount <= before {
+                        let can_succeed = !expired
+                            && amount >= 0
+                            && amount <= before
+                            && amount <= balance_before;
+                        if can_succeed {
                             prop_assert!(result.is_ok());
                             prop_assert_eq!(client.allowance(), before - amount);
-                        } else if amount > before {
+                            prop_assert_eq!(client.balance(), balance_before - amount);
+                        } else {
                             prop_assert!(result.is_err());
+                            prop_assert_eq!(client.allowance(), before);
+                            prop_assert_eq!(client.balance(), balance_before);
                         }
                     }
                     AllowanceAction::BurnFrom { amount } => {
+                        let seq = env.ledger().sequence();
+                        let expired = expiry < seq;
                         let before = client.allowance();
+                        let balance_before = client.balance();
                         let result = client.try_burn_from(&amount);
-                        if amount > 0 && amount <= before {
+                        let can_succeed = !expired
+                            && amount >= 0
+                            && amount <= before
+                            && amount <= balance_before;
+                        if can_succeed {
                             prop_assert!(result.is_ok());
                             prop_assert_eq!(client.allowance(), before - amount);
-                        } else if amount > before {
+                            prop_assert_eq!(client.balance(), balance_before - amount);
+                        } else {
                             prop_assert!(result.is_err());
+                            prop_assert_eq!(client.allowance(), before);
+                            prop_assert_eq!(client.balance(), balance_before);
                         }
                     }
                     AllowanceAction::AdvanceLedger { ledgers } => {

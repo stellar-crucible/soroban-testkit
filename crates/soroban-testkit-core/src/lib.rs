@@ -8,6 +8,7 @@ pub mod compatibility;
 pub mod conservation;
 pub mod corpus_minimizer;
 pub mod coverage;
+pub mod crypto_profiler;
 pub mod diagnostic_event;
 pub mod error;
 pub mod error_coverage;
@@ -16,6 +17,7 @@ pub mod flamegraph;
 pub mod footprint;
 pub mod instance_bloat;
 pub mod instruction_profiler;
+pub mod invariant_runner;
 pub mod key_lifecycle;
 pub mod memory;
 pub mod memory_profiler;
@@ -79,6 +81,7 @@ pub use footprint::{
 };
 pub use instance_bloat::{InstanceBloatDetector, InstanceBloatWarning, InstanceBloatWarningKind};
 pub use instruction_profiler::{InstructionProfiler, InstructionStep};
+pub use invariant_runner::*;
 pub use memory::{AllocationProfile, AllocationReport, MemoryPressureAuditor};
 pub use memory_profiler::{MemoryProfileReport, MemoryProfiler, MemoryStep};
 pub use namespace_auditor::{NamespaceAuditor, NamespaceReport};
@@ -119,6 +122,9 @@ pub use xdr_size_profiler::{
 pub use corpus_minimizer::{
     MinimizationResult, MinimizationStats, MinimizedReproducer, MinimizedStep, SequenceMinimizer,
     DEFAULT_MAX_ATTEMPTS,
+};
+pub use crypto_profiler::{
+    comparison_table, profile_all, CryptoCost, CryptoCostProfiler, CryptoScheme, CryptoSchemeCosts,
 };
 pub use key_lifecycle::{
     KeyLifecycleCounts, KeyLifecycleEvent, KeyLifecycleEventKind, KeyLifecycleFinding,
