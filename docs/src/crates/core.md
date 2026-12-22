@@ -1714,3 +1714,125 @@ let report = EventCompatibilityChecker::new(CompatMode::BackwardCompatible)
     .check(&baseline, &candidate);
 println!("{}", report.to_markdown());
 ```
+
+## Contract spec compatibility (`SpecCompatibilityAuditor`)
+
+`SpecCompatibilityAuditor` compares the `contractspecv0` interface of two
+contract builds and classifies every difference before an upgrade ships.
+
+| Class | Examples |
+|-------|----------|
+| `Breaking` | removed function, changed parameter type or count, changed return type, any added, removed, retyped or reordered struct field, removed or renumbered `#[contracterror]` variant, changed event layout |
+| `Additive` | new function, type or event, new enum, error or union variant |
+| `Cosmetic` | documentation, parameter names, order of union cases |
+
+Read a spec with `ContractSpecSnapshot::from_wasm` or `from_xdr`, commit it with
+`to_json_string`, and compare later builds against the file.
+
+```rust
+use soroban_testkit_core::{ContractSpecSnapshot, SpecCompatibilityAuditor};
+
+let baseline = ContractSpecSnapshot::from_json_str(include_str!("spec.json")).unwrap();
+let candidate = ContractSpecSnapshot::from_wasm(&wasm).unwrap();
+let report = SpecCompatibilityAuditor::new().audit(&baseline, &candidate);
+println!("{}", report.to_markdown()); // a table for the pull request
+report.assert_compatible();
+```
+
+A new variant is `Additive` because existing encodings keep their meaning, but a
+caller that reads the enum must be rebuilt before it can decode the new variant.
+
+## Host cost breakdown (`HostCostLedger`)
+
+`HostCostLedger` reads the host's meter for every `ContractCostType` and groups
+it into `Crypto`, `Storage`, `VmExecution`, `Serialization` and `Memory`, each
+with its share of CPU and memory. `diff` compares two runs and `regressions`
+lists the categories that grew past a tolerance.
+
+```rust
+use soroban_testkit_core::HostCostLedger;
+
+let (_, before) = HostCostLedger::measure(&env, || client.settle(&10));
+let (_, after) = HostCostLedger::measure(&env, || client.settle_v2(&10));
+println!("{}", after.render_ascii());
+let diff = after.diff(&before);
+assert!(diff.regressions(5.0).is_empty(), "{}", diff.render_ascii());
+```
+
+`to_json_string` writes the whole ledger and `from_json_str` reads it back as a
+baseline. Two limits come from the host's own metering:
+
+- There is no storage cost type. `Storage` is the key comparisons (`MemCmp`) and
+  object visits (`VisitObject`) that storage lookups are metered as, so other
+  comparisons count there too, and the bytes copied count as `Memory`.
+- Contracts registered natively skip the VM. Register the compiled Wasm to see
+  parsing, instantiation and instruction costs under `VmExecution`.
+
+## Archival economics (`ArchivalEconomicsAnalyzer`)
+
+`ArchivalEconomicsAnalyzer` compares keeping an entry alive with periodic TTL
+extensions against letting it archive and restoring it on the next access. It
+prices both with the host's fee functions and reports the breakeven: the
+shortest gap between accesses for which one restore costs less than renewal.
+
+```rust
+use soroban_testkit_core::{ArchivalEconomicsAnalyzer, ProtocolPreset, StorageTier};
+
+let analyzer = ArchivalEconomicsAnalyzer::new(ProtocolPreset::Protocol23)
+    .with_activity_intervals([17_280, 6_307_200]) // daily and yearly
+    .with_horizons([3_153_600, 12_614_400]); // 6 and 24 months
+let report = analyzer.analyze([(StorageTier::Persistent, 1_024)]);
+println!("{}", report.to_markdown());
+if let Some(breakeven) = analyzer.breakeven(StorageTier::Persistent, 1_024) {
+    println!("archive after {} ledgers ({:.1} days)", breakeven.ledgers, breakeven.days);
+}
+```
+
+`ProtocolPreset::Protocol22` and `Protocol23` carry `stellar-core`'s published
+settings. The protocol 23 preset prices rent at the network's fee floor, so pass
+your own `ArchivalFeeParameters` to `with_parameters` for live fees:
+
+- `rent` takes `RentParameters::with_soroban_state_size` for the current state size.
+- `renewal_overhead_stroops` and `restore_overhead_stroops` hold the flat cost of
+  the transactions involved. The presets count only the minimum inclusion fee.
+
+Temporary entries are deleted rather than archived, so they get a rent
+projection and no breakeven. The contract's Wasm code entry is not modelled.
+
+## Invocation transcripts (`InvocationTranscript`, `TranscriptReplayVerifier`)
+
+`TranscriptRecorder` makes contract calls and records each one: contract label,
+method, arguments, ledger sequence and timestamp, authorizations, outcome,
+budget, and a hash of contract storage afterwards. The `InvocationTranscript` is
+versioned JSON. `TranscriptReplayVerifier` repeats it against another build and
+stops at the first step that differs.
+
+```rust
+use soroban_testkit_core::{InvocationTranscript, TranscriptRecorder, TranscriptReplayVerifier};
+
+let mut recorder = TranscriptRecorder::new(&env, "withdrawals", [("vault", &vault)]).unwrap();
+recorder.invoke("vault", "withdraw", vec![&env, user.to_val(), 30u32.into_val(&env)]).unwrap();
+let json = recorder.finish().to_json_string().unwrap();
+
+// Later, in a fresh environment with the new build registered:
+let transcript = InvocationTranscript::from_json_str(&json).unwrap();
+let report = TranscriptReplayVerifier::new(&fresh_env)
+    .bind("vault", &new_vault)
+    .with_budget_tolerance(10)
+    .verify(&transcript)
+    .unwrap();
+report.assert_matches();
+```
+
+A failure names the step, the expected and observed outcome and state hash, and
+the budget drift:
+
+```text
+transcript `withdrawals`: diverged at step 1 of 4 (vault.withdraw): state hash
+```
+
+- Labelled contracts may be deployed at different addresses in the replay. Other
+  addresses are recorded as they are.
+- Budget drift is always reported, and fails a replay only when a tolerance is set.
+- The transcript does not carry setup. Repeat the same registration and auth
+  mocking first; storage that differs before step 0 is reported as such.
