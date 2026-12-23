@@ -246,12 +246,10 @@ impl AllocationReport {
 /// ```rust,no_run
 /// use soroban_testkit_core::memory::MemoryPressureAuditor;
 ///
-/// fn main() {
-///     let env = soroban_sdk::Env::default();
-///     let mut auditor = MemoryPressureAuditor::new();
-///     auditor.measure(&env, "transfer", || {});
-///     println!("{}", auditor.to_markdown());
-/// }
+/// let env = soroban_sdk::Env::default();
+/// let mut auditor = MemoryPressureAuditor::new();
+/// auditor.measure(&env, "transfer", || {});
+/// println!("{}", auditor.to_markdown());
 /// ```
 ///
 /// The auditor rewinds the host's cost tracker before the closure and reads it

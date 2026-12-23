@@ -27,6 +27,8 @@ pub mod errors;
 #[cfg(feature = "proptest")]
 pub mod executables;
 #[cfg(feature = "proptest")]
+pub mod fee_surge;
+#[cfg(feature = "proptest")]
 pub mod financial;
 #[cfg(feature = "proptest")]
 pub mod fixed_point;
@@ -42,6 +44,8 @@ pub mod lending;
 pub mod liquid_staking;
 #[cfg(feature = "proptest")]
 pub mod merkle;
+#[cfg(feature = "proptest")]
+pub mod migration_gen;
 #[cfg(feature = "proptest")]
 pub mod multisig;
 #[cfg(feature = "proptest")]
@@ -130,6 +134,16 @@ pub use errors::{
 #[cfg(feature = "proptest")]
 pub use executables::{contract_executable, contract_executable_wasm_hash, deployer_salt};
 #[cfg(feature = "proptest")]
+#[cfg(feature = "proptest")]
+pub use fee_surge::{
+    contention_probability_bps, fee_multiplier_bps, fee_regime, inclusion_fee_stroops,
+    resource_fee_schedule, transaction_batch_profile, CongestionWave, FeeRegime, LedgerCongestion,
+    ResourceFeeSchedule, TransactionBatch, TransactionBatchProfile, CALM_MULTIPLIER_BPS,
+    EXTREME_MULTIPLIER_MAX_BPS, EXTREME_MULTIPLIER_MIN_BPS, MAX_FEE_MULTIPLIER_BPS,
+    MAX_INCLUSION_FEE_STROOPS, MAX_RESOURCE_FEE_STROOPS, MODERATE_MULTIPLIER_MAX_BPS,
+    MODERATE_MULTIPLIER_MIN_BPS,
+};
+#[cfg(feature = "proptest")]
 pub use financial::{
     basis_points, exchange_rate_ratio, extreme_stroop_amount, priced_stroop_amount, split_fee,
     stroop_amount, stroop_boundaries, MAX_BASIS_POINTS, MAX_TOKEN_SUPPLY, STROOPS_PER_UNIT,
@@ -172,6 +186,12 @@ pub use liquid_staking::{
 pub use merkle::{
     build_merkle_proof, build_merkle_root, merkle_claim_case, tampered_merkle_proof,
     verify_merkle_proof, MerkleClaimCase, MerkleMutation, TamperedMerkleProof, MERKLE_LEAF_COUNTS,
+};
+#[cfg(feature = "proptest")]
+pub use migration_gen::{
+    check_transition, invalid_version_transition, v1_storage_population, version_jump_plan,
+    InvalidTransitionKind, InvalidVersionTransition, V1StorageRecord, VersionHop, VersionJumpPlan,
+    INITIAL_SCHEMA_VERSION, LATEST_SCHEMA_VERSION,
 };
 #[cfg(feature = "proptest")]
 pub use multisig::{multisig_policy, MultisigPolicy, Signer};
