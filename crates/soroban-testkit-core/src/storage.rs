@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
 
+use serde::{Deserialize, Serialize};
 use soroban_sdk::{
     xdr::{ContractDataDurability, LedgerEntryData, LedgerKey, Limits, ScAddress, ScVal, WriteXdr},
     Address, Env,
 };
 
 /// Where a contract storage entry lives.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum StorageTier {
     Instance,
     Persistent,

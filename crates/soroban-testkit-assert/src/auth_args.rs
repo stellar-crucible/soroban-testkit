@@ -544,8 +544,12 @@ macro_rules! __assert_auth_args_match_fields {
         $crate::__assert_auth_args_match_fields!($env; $matcher; $($($rest)*)?)
     };
     ($env:expr; $matcher:expr; args: [$($args:tt)*] $(, $($rest:tt)*)?) => {{
-        let mut __args: Vec<$crate::auth_args::ArgMatcher> = Vec::new();
-        $crate::__auth_arg_matchers!($env; __args; $($args)*);
+        let __args = {
+            #[allow(clippy::vec_init_then_push)]
+            let mut __args: Vec<$crate::auth_args::ArgMatcher> = Vec::new();
+            $crate::__auth_arg_matchers!($env; __args; $($args)*);
+            __args
+        };
         $crate::__assert_auth_args_match_fields!(
             $env;
             $matcher.args(__args);
@@ -623,8 +627,12 @@ macro_rules! __auth_sub_args_fields {
         $crate::__auth_sub_args_fields!($env; $sub; $($($rest)*)?)
     };
     ($env:expr; $sub:expr; args: [$($args:tt)*] $(, $($rest:tt)*)?) => {{
-        let mut __args: Vec<$crate::auth_args::ArgMatcher> = Vec::new();
-        $crate::__auth_arg_matchers!($env; __args; $($args)*);
+        let __args = {
+            #[allow(clippy::vec_init_then_push)]
+            let mut __args: Vec<$crate::auth_args::ArgMatcher> = Vec::new();
+            $crate::__auth_arg_matchers!($env; __args; $($args)*);
+            __args
+        };
         $crate::__auth_sub_args_fields!($env; $sub.args(__args); $($($rest)*)?)
     }};
 }
@@ -736,6 +744,7 @@ macro_rules! assert_auth_args_match {
 }
 
 #[cfg(test)]
+#[allow(clippy::vec_init_then_push)]
 mod tests {
     use super::*;
     use soroban_sdk::testutils::Address as _;

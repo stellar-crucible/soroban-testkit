@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "cases": {
+    "cancel": {
+      "cpu_insns": 265960,
+      "mem_bytes": 45492
+    },
+    "create_stream": {
+      "cpu_insns": 250915,
+      "mem_bytes": 43452
+    },
+    "retarget": {
+      "cpu_insns": 79661,
+      "mem_bytes": 18522
+    },
+    "withdraw": {
+      "cpu_insns": 273339,
+      "mem_bytes": 47007
+    }
+  }
+}

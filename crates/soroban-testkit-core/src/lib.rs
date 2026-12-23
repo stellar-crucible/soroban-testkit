@@ -1,3 +1,4 @@
+pub mod access_matrix;
 pub mod archival_economics;
 pub mod audit_dashboard;
 pub mod auth_auditor;
@@ -14,9 +15,10 @@ pub mod diagnostic_event;
 pub mod error;
 pub mod error_coverage;
 pub mod event_compat;
-pub mod event_volume_auditor;
+pub mod fee_estimator;
 pub mod flamegraph;
 pub mod footprint;
+pub mod footprint_validator;
 pub mod host_cost_ledger;
 pub mod instance_bloat;
 pub mod instruction_profiler;
@@ -34,6 +36,7 @@ pub mod stack_depth;
 pub mod state_hasher;
 pub mod storage;
 pub mod storage_fragmentation;
+pub mod tier_advisor;
 
 #[doc(hidden)]
 pub use serde_json;
@@ -93,6 +96,18 @@ pub use footprint::{
     FootprintSnapshot, RentEstimate, RentParameters, StorageFootprint, StorageFootprintDiff,
     DEFAULT_PROJECTION_LEDGERS,
 };
+
+pub use access_matrix::{
+    AccessKind, AccessMatrixReport, HotKey, KeyAccess, MethodAccessRecord, MethodContention,
+    MethodId, StorageAccessMatrix,
+};
+pub use fee_estimator::{
+    FeeBreakdown, NetworkFeeConfig, ResourceFeeEstimator, ResourceUsage, STROOPS_PER_XLM,
+};
+pub use footprint_validator::{
+    FootprintDimensionReport, FootprintLimitValidator, FootprintUsage, FootprintValidationReport,
+    LimitStatus, NetworkLimits,
+};
 pub use host_cost_ledger::{
     CategoryCost, CategoryDelta, CostTypeDelta, HostCostCategory, HostCostDiff, HostCostEntry,
     HostCostLedger, MetricDelta,
@@ -129,6 +144,10 @@ pub use storage::{assert_storage_tier, StorageTier};
 pub use storage_fragmentation::{
     ConsolidationOpportunity, FragmentationReport, StorageEntryMetrics,
     StorageFragmentationAnalyzer, TierFragmentationSummary,
+};
+pub use tier_advisor::{
+    KeyUsage, PlacementRecommendation, RecommendedTier, StorageTierAdvisor, TierAdvisorConfig,
+    TierAdvisorReport,
 };
 pub use tracer::{CallOutcome, CallTracer, TraceFrame};
 pub use transcript::{
