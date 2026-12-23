@@ -71,6 +71,12 @@ Fluent matchers for contract events, authorizations and storage, so assertions r
 | `assert_event_order_independent!(env, [..])` | Events match expected patterns as an unordered multiset |
 | `assert_auth_args_match!(env, {..})` | `require_auth_for_args` arguments satisfy positional matchers |
 | `AssertChain::new(&env)` | Composable fluent builder aggregating event, auth, budget, storage-tier, and balance-delta checks into one report |
+| `assert_fee_under!(env, matcher, expr)` | Estimated Mainnet/Testnet stroop fee stays under `max_stroops` or `max_xlm_fraction`, with optional surge multiplier and itemized breakdown on failure |
+| `assert_deadline_enforced!(env, timestamp/sequence, deadline, inclusive/exclusive, action)` | Contract accepts or rejects correctly at `deadline - 1`, `deadline` and `deadline + 1` |
+| `assert_diagnostic_no_sensitive_data!(env, matcher)` | No contract or diagnostic event leaks forbidden bytes, hex/strkey literals, strings or regex matches; allowlists public addresses |
+| `assert_vec_sorted!(vec, ascending/descending/comparator)` | Soroban `Vec` is sorted, pinpointing the out-of-order adjacent pair |
+| `assert_vec_unique!(vec)` / `assert_vec_len_within!(vec, bound)` | Soroban `Vec` has no duplicates and satisfies a length bound |
+| `assert_map_keys_subset!(map, keys)` / `assert_map_invariants!(map, { .. })` | Soroban `Map` keys, values, ranges, non-negativity and length satisfy the configured invariants |
 
 ## Event matching
 
@@ -1912,3 +1918,105 @@ normalizer.register(&alice, "ALICE");
 let options = EventSnapshotOptions::new().ignore_timestamps(true);
 assert_event_snapshot_matches!("transfer events", &env, normalizer, options);
 ```
+
+## Estimated fee bounds (`assert_fee_under!`)
+
+`FeeMatcher` prices one invocation's `BudgetSnapshot` and ledger footprint with a
+`NetworkFeeConfig`. It computes the estimated resource fee in stroops and adds the
+inclusion fee, optionally scaled by a surge multiplier. Bound the result with
+`max_stroops` or `max_xlm_fraction` (in XLM, e.g. `0.01`). On failure the panic
+prints an itemized stroop breakdown that names the resource that drove the breach.
+
+```rust
+use soroban_testkit_assert::{assert_fee_under, FeeMatcher};
+
+let matcher = FeeMatcher::mainnet()
+    .max_stroops(500_000)
+    .max_xlm_fraction(0.05)
+    .surge_multiplier(1.0);
+
+assert_fee_under!(env, matcher, {
+    client.swap(&user, &100);
+});
+```
+
+Use `FeeMatcher::testnet()` for testnet rates, or build a custom
+`NetworkFeeConfig`. `FeeMatcher::estimate` returns a `FeeEstimate` with the
+per-resource `FeeLineItem` list for programmatic inspection.
+
+## Temporal deadline boundaries (`assert_deadline_enforced!`)
+
+`DeadlineBoundaryTester` evaluates a caller-supplied action at `deadline - 1`,
+`deadline` and `deadline + 1` and reports the exact timestamp or ledger sequence
+where the contract behaved inversely to the specification. This catches
+off-by-one `<` versus `<=` bugs at timelocks, vesting cliffs, auctions and oracle
+staleness checks. Both ledger timestamps and ledger sequences are supported.
+
+Declare whether the deadline is inclusive (`<= deadline` succeeds) or exclusive
+(`< deadline` succeeds). The action returns `true` when accepted; a panic counts
+as a rejection.
+
+```rust
+use soroban_testkit_assert::{assert_deadline_enforced, DeadlineBoundaryTester};
+
+// Inclusive timestamp deadline.
+assert_deadline_enforced!(env, timestamp, deadline, inclusive, |env| {
+    client.try_claim().is_ok()
+});
+
+// Exclusive sequence deadline.
+let tester = DeadlineBoundaryTester::sequence(&env, deadline).exclusive();
+assert_deadline_enforced!(tester, |env| client.try_claim().is_ok());
+```
+
+## Diagnostic privacy (`assert_diagnostic_no_sensitive_data!`)
+
+`DiagnosticPrivacyMatcher` scans contract and diagnostic events for leaked
+secrets such as preimage bytes, hex or strkey literals, string literals and regex
+patterns. Expected public addresses can be allowlisted. Failure output redacts
+the matched secret and reports the event index, so CI logs stay safe.
+
+```rust
+use soroban_testkit_assert::{assert_diagnostic_no_sensitive_data, DiagnosticPrivacyMatcher};
+
+let matcher = DiagnosticPrivacyMatcher::new()
+    .forbid_bytes(preimage)
+    .forbid_hex("deadbeef")
+    .forbid_strkey(secret_seed)
+    .forbid_regex(r"secret-[0-9]+")
+    .allow_address(&token_id);
+
+assert_diagnostic_no_sensitive_data!(env, matcher);
+```
+
+## Soroban collection invariants (`assert_vec_sorted!`, `assert_map_invariants!`)
+
+Collection helpers assert ordering, uniqueness, length and map value invariants on
+`soroban_sdk::Vec` and `soroban_sdk::Map`. Failures pinpoint the exact offending
+adjacent pair `(idx, a, b)`, duplicate element, or key-value entry.
+
+```rust
+use soroban_testkit_assert::{
+    assert_map_invariants, assert_map_keys_subset, assert_vec_len_within, assert_vec_sorted,
+    assert_vec_unique,
+};
+
+assert_vec_sorted!(order_book, ascending);
+assert_vec_sorted!(queue, descending);
+assert_vec_sorted!(entries, |a, b| a.price.cmp(&b.price));
+assert_vec_unique!(order_book);
+assert_vec_len_within!(order_book, 0..=100);
+
+assert_map_keys_subset!(registry, [1u32, 2, 3]);
+assert_map_invariants!(registry, {
+    keys_subset: [1u32, 2, 3],
+    values: |_, value| *value > 0,
+    non_negative: true,
+    values_in: 0..=1_000,
+    max_len: 10,
+});
+```
+
+Individual map checks are available as `assert_map_values!`,
+`assert_map_values_non_negative!`, `assert_map_values_in_range!` and
+`assert_map_len_within!`.

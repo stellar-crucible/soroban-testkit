@@ -8,12 +8,15 @@ pub mod budget;
 pub mod budget_diff;
 pub mod budget_ratio;
 pub mod chain;
+pub mod collections;
 pub mod contract_error;
+pub mod diagnostic_privacy;
 pub mod err_variant;
 pub mod event_correlation;
 pub mod event_multiset;
 pub mod event_snapshot;
 pub mod events;
+pub mod fee;
 pub mod footprint;
 pub mod invocation;
 pub mod math;
@@ -25,6 +28,7 @@ pub mod solvency;
 pub mod storage;
 pub mod storage_namespace;
 pub mod storage_unchanged;
+pub mod temporal;
 pub mod token_conservation;
 pub mod trace;
 pub mod ttl;
@@ -53,9 +57,17 @@ pub use budget_diff::{
 };
 pub use budget_ratio::{BudgetRatioBreach, BudgetRatioMatcher, BudgetRatioReport, RatioMetric};
 pub use chain::{AssertChain, ChainReport, ChainStep};
+pub use collections::{
+    check_map_keys_subset, check_map_len_within, check_map_values_in_range, check_map_values_match,
+    check_map_values_non_negative, check_vec_len_within, check_vec_sorted, check_vec_sorted_by,
+    check_vec_unique, CollectionLenBound, MapKeySource, NonNegativeValue, SortDirection,
+};
 pub use contract_error::{
     check_contract_error, check_host_error, check_panic_error_code, HostErrorExpectation,
     IntoPanicExpectation, PanicErrorExpectation, ReceivedError, TryCallResult,
+};
+pub use diagnostic_privacy::{
+    DiagnosticPrivacyMatcher, DiagnosticPrivacyReport, DiagnosticPrivacyViolation,
 };
 pub use err_variant::{check_err_invoke, check_err_one_of, check_err_variant};
 pub use event_correlation::{
@@ -67,6 +79,10 @@ pub use event_snapshot::{
     EventSnapshotOptions,
 };
 pub use events::{EventCountBound, EventMatcher, EventSource};
+pub use fee::{
+    FeeBreach, FeeEstimate, FeeFootprint, FeeLineItem, FeeMatcher, FeeResource, NetworkFeeConfig,
+    STROOPS_PER_XLM,
+};
 pub use footprint::{
     check_footprint_within, measure_invocation_footprint, FootprintMatcher, FootprintMeasurement,
     FootprintViolation, NetworkCeiling,
@@ -89,6 +105,10 @@ pub use storage_namespace::{
 };
 pub use storage_unchanged::{
     StorageImmutabilityGuard, StorageMutation, StorageMutationReport, StoredEntry,
+};
+pub use temporal::{
+    DeadlineBoundaryTester, DeadlineBoundaryViolation, DeadlineKind, DeadlineReport,
+    DeadlineSemantics,
 };
 pub use token_conservation::{
     resolve_fee_credits, FeeClaim, FeeSettlement, IntoFeeClaim, InvocationConservation,
