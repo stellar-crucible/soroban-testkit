@@ -17,8 +17,10 @@ pub mod events;
 pub mod footprint;
 pub mod invocation;
 pub mod math;
+pub mod monotonic;
 pub mod panic_msg;
 pub mod payload;
+pub mod reentrancy;
 pub mod regex_matcher;
 pub mod snapshot;
 pub mod solvency;
@@ -72,8 +74,18 @@ pub use footprint::{
     FootprintViolation, NetworkCeiling,
 };
 pub use math::{check_approx_abs, check_approx_bps, check_ratio_wad, check_ratio_within};
+pub use monotonic::{
+    assert_monotonic_slice, assert_monotonic_slice_with_jump, assert_strictly_increasing_slice,
+    assert_strictly_increasing_slice_with_jump, MonotonicFailure, MonotonicStep,
+    MonotonicViolation, MonotonicWatcher, StepJump,
+};
 pub use panic_msg::{
     check_panic_msg, CapturedPanic, MatchMode, PanicMsgFailure, PanicOrigin, PanicPattern,
+};
+pub use reentrancy::{
+    assert_no_violation_report, assert_reentrancy_blocked_report, check_no_reentrancy_violation,
+    check_reentrancy_blocked, render_numbered_trace, ReentrancyAssertFailure,
+    ReentrancyAuditSource,
 };
 pub use regex_matcher::RegexEventMatcher;
 pub use snapshot::{

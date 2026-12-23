@@ -15,6 +15,7 @@ pub mod diagnostic_event;
 pub mod error;
 pub mod error_coverage;
 pub mod event_compat;
+pub mod event_volume_auditor;
 pub mod fee_estimator;
 pub mod flamegraph;
 pub mod footprint;
@@ -29,6 +30,7 @@ pub mod memory_profiler;
 pub mod namespace_auditor;
 pub mod profiler;
 pub mod reentrancy;
+pub mod rounding_auditor;
 pub mod scaling_analyzer;
 pub mod spec_diff;
 pub mod stack_depth;
@@ -87,6 +89,9 @@ pub use event_compat::{
     EventDataSchema, EventFieldSchema, EventSchema, EventSchemaRegistry, EventTopicSchema,
     RegistryError,
 };
+pub use event_volume_auditor::{
+    EventMeasurement, EventVolumeAuditor, EventVolumeBreach, EventVolumeLimits, EventVolumeReport,
+};
 pub use flamegraph::{FlamegraphHotspot, GasFlamegraphGenerator};
 pub use footprint::{
     FootprintSnapshot, RentEstimate, RentParameters, StorageFootprint, StorageFootprintDiff,
@@ -120,6 +125,9 @@ pub use reentrancy::{
     ReentrancyGuardAuditor, ReentrancyReport, ReentrancyViolation, ReentrancyViolationKind,
     TimelineStep, REENTRANCY_EVENT_TOPIC, REENTRANCY_EXTERNAL_CALL, REENTRANCY_REENTRY_ATTEMPT,
     REENTRANCY_STORAGE_READ, REENTRANCY_STORAGE_WRITE,
+};
+pub use rounding_auditor::{
+    DriftFraction, DriftStep, RoundingDriftAuditor, RoundingDriftReport, RoundingVerdict,
 };
 pub use spec_diff::{
     ContractSpecSnapshot, SpecChangeClass, SpecCompatibilityAuditor, SpecCompatibilityReport,
