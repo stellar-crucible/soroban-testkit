@@ -5,12 +5,12 @@ WASM analysis and host execution profiling — the primitives the rest of Testki
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-core</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · wasm · profiler · reentrancy · conservation · error_coverage · bench_stats · call_tree_export</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · error · storage · dependency · footprint · wasm · profiler · reentrancy · conservation · error_coverage · bench_stats · call_tree_export · event_compat</span></div>
 Budget tracking, error decoding, storage inspection and contract dependency graphs — the primitives the rest of Testkit is built on.
 
 <div class="tk-spec">
   <div class="tk-spec__item"><span class="tk-spec__key">Package</span><span class="tk-spec__value">soroban-testkit-core</span></div>
-  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · diagnostic_event · instruction_profiler · error · storage · dependency · footprint · reentrancy · conservation</span></div>
+  <div class="tk-spec__item"><span class="tk-spec__key">Modules</span><span class="tk-spec__value">budget · diagnostic_event · instruction_profiler · error · storage · dependency · footprint · reentrancy · conservation · event_compat</span></div>
   <div class="tk-spec__item"><span class="tk-spec__key">Dependencies</span><span class="tk-spec__value">soroban-sdk · soroban-env-host · serde · serde_json</span></div>
 </div>
 
@@ -34,6 +34,27 @@ The default threshold is 64 KiB. Use
 `InstanceBloatDetector::with_threshold(bytes)` for a project-specific limit.
 Warnings include the exact key name and distinguish a threshold breach from a
 dynamically growing vector or map.
+
+## Cryptographic host-function profiler
+
+`CryptoCostProfiler` measures CPU and memory deltas for `sha256`, `keccak256`,
+`ed25519_verify`, `secp256k1_recover`, and BLS12-381 host operations, isolating
+the crypto share of total transaction CPU:
+
+```rust
+use soroban_testkit_core::CryptoCostProfiler;
+
+let env = soroban_sdk::Env::default();
+let profiler = CryptoCostProfiler::new(&env);
+let sha = profiler.profile_sha256(b"hello");
+let table = profiler.comparison_table();
+```
+
+Batch-scaling curves (1, 4, 8, 16 signatures) and the maximum safe batch size
+under the Mainnet 100M CPU instruction cap are available via
+`ed25519_batch_curve`, `secp256k1_batch_curve`, `bls12_381_batch_curve`,
+`max_ed25519_batch`, `max_secp256k1_batch`, `max_bls12_381_batch`, and
+`mainnet_max_batches`.
 
 ## API at a glance
 
@@ -102,6 +123,53 @@ dynamically growing vector or map.
 | `DiagnosticEventReport` | Structured audit result with counts, categories, events, and findings; renders text logs |
 | `InstanceBloatDetector` | Instance-storage footprint and dynamically growing collection diagnostics |
 | `InstanceBloatWarning` | A threshold or collection-growth diagnostic naming the exact storage key |
+| `AuthSurfaceAuditor`, `AuthPolicy` | Audits recorded `Env::auths()` trees into a privilege map and flags policy violations |
+| `AuthReport`, `PrivilegeEntry`, `AuthViolation` | Privilege matrix, violation call paths, and Markdown/JSON export |
+| `InvariantRegistry` | Named protocol invariants with `Critical` or `Warning` severity, registered as closures or `Invariant` trait objects |
+| `InvariantRunner` | Runs every invariant at each test step, aggregates all violations and keeps per-step pass/fail history |
+| `InvariantAuditReport`, `InvariantViolation` | Structured result for one step, with a summary table and `assert_all_hold` gate |
+
+## Protocol invariant runner
+
+DeFi protocols enforce 5–15 protocol-wide invariants such as solvency, share-price
+monotonicity, fee bounds and admin non-zero. `InvariantRegistry` collects those
+checks by name and severity, and `InvariantRunner` evaluates all of them at each
+step of a test scenario without stopping at the first failure.
+
+```rust
+use soroban_testkit_core::{InvariantRegistry, InvariantRunner, InvariantSeverity};
+
+let mut registry = InvariantRegistry::new();
+registry.register("solvency", InvariantSeverity::Critical, |env| {
+    // Read contract state and return Err(message) when the invariant breaks.
+    Ok(())
+});
+registry.register("fee_bound", InvariantSeverity::Warning, |env| {
+    Err("fee exceeded 30 bps".to_string())
+});
+
+let runner = InvariantRunner::new(registry);
+
+// Run after every state transition; all failures are collected.
+let report = runner.check_all(&env, "after deposit");
+assert!(report.all_hold()); // warning-only violations pass
+
+// Step history is retained for long scenarios.
+let history = runner.history();
+assert_eq!(history.len(), 1);
+
+// Any Critical failure panics with a formatted summary table.
+// runner.assert_all_hold(&env, "after withdraw");
+```
+
+`check_all(&env, step_label)` returns an `InvariantAuditReport`. Each
+`InvariantViolation` carries the step label, invariant name, severity and
+diagnostic message. A `Warning` violation is recorded but does not fail the
+step; a `Critical` violation fails `all_hold()`. `report.assert_all_hold()` or
+`runner.assert_all_hold(&env, step_label)` panics with the summary table when a
+Critical invariant fails. `runner.history()` / `runner.step_history()` returns
+one `InvariantStepRecord` per step. Closures can be replaced with any type that
+implements the `Invariant` trait via `register_invariant`.
 
 ## Budget snapshots
 
@@ -487,6 +555,56 @@ like `admin` are flagged as collision risks. A collision is reported when the
 same key is written by two independent modules. `report.modules()` returns the
 full key map, while `NamespaceAuditor::from_entries` infers module ownership
 from a `StorageEntry` snapshot.
+
+## Authorization surface auditing
+
+Complex cross-contract routers can require overly broad authorizations, or let
+an intermediate contract call a privileged admin function on a downstream
+contract. `AuthSurfaceAuditor` reads the `AuthorizedInvocation` trees recorded
+in `Env::auths()` across test runs, builds a privilege map of
+`(caller_role, contract, function, sub_invocations)`, and checks them against a
+declarative `AuthPolicy`.
+
+```rust
+use soroban_testkit_core::{AuthPolicy, AuthSurfaceAuditor};
+
+let policy = AuthPolicy::new()
+    .label(&router, "router")
+    .label(&vault, "vault")
+    .label(&token, "token")
+    .label(&user, "alice")
+    .role(&user, "user")
+    .allow("user", "router", "swap")
+    .allow("router", "vault", "settle")
+    .allow("vault", "token", "transfer")
+    .admin_function("vault", "set_admin")
+    .require_scoped_args("vault", "settle")
+    .max_nesting_depth(3);
+
+let mut auditor = AuthSurfaceAuditor::new(policy);
+auditor.record_env(&env); // call once per test run to aggregate
+
+let report = auditor.audit();
+assert!(report.is_compliant(), "{}", report.to_markdown());
+println!("{}", report.to_markdown());
+println!("{}", report.to_json_string());
+```
+
+The policy flags five kinds of violation:
+
+| Kind | Meaning |
+|------|---------|
+| `UnauthorizedPrivilegeCrossing` | A root call is not allowed for the invoker's role |
+| `UnapprovedSubInvocationTarget` | A nested sub-invocation reaches a target its caller is not allowed to call |
+| `UnexpectedAdminCall` | An admin function is called by a non-admin role, or by an intermediate contract instead of a root invoker |
+| `WildcardArgumentAuthorization` | An authorization contains a wildcard marker (`*`, `any`, `all`) or an empty argument list for a target that requires scoped arguments |
+| `ExcessiveNestingDepth` | Sub-invocation nesting is deeper than `max_nesting_depth` |
+
+Every violation carries the exact path from the invoker to the offending call,
+for example `alice [user] -> router::swap -> vault::settle -> token::transfer`.
+A rule's `caller` is the invoker's role for a root call and the calling
+contract's label for a sub-invocation. `record_env` can be called after each
+invocation to aggregate multiple test runs into one privilege matrix.
 
 ## Storage footprint diffs in CI
 
@@ -1567,3 +1685,154 @@ let result = SequenceMinimizer::new()
 assert!(result.stats.reproduced);
 println!("{}", result.to_json_string().unwrap());
 ```
+
+## Event schema compatibility (`EventSchemaRegistry`, `EventCompatibilityChecker`)
+
+Off-chain indexers and wallets break silently when a contract upgrade renames
+an event topic symbol, changes payload arity, or alters a field's `ScVal`
+type. `EventSchemaRegistry` captures the canonical schema of every event a
+contract emits during a live `Env` run — topic count and types, plus the data
+payload's shape, field names and types — and persists it to a versioned JSON
+file that a repository can commit as a baseline.
+
+`EventCompatibilityChecker` compares a candidate run against that committed
+baseline and reports removed topics, type mismatches, missing payload fields,
+and topic renames. `CompatMode::BackwardCompatible` allows additive optional
+fields (and extra topics) so an upgrade that only adds information is
+accepted, while `CompatMode::Strict` rejects any deviation.
+`EventCompatibilityReport::to_markdown` renders the result as a diff table
+suitable for a CI pull-request comment.
+
+```rust
+use soroban_testkit_core::event_compat::{
+    CompatMode, EventCompatibilityChecker, EventSchemaRegistry,
+};
+
+let baseline = EventSchemaRegistry::load(std::path::Path::new("event-schema.json")).unwrap();
+let candidate = EventSchemaRegistry::capture(&env);
+let report = EventCompatibilityChecker::new(CompatMode::BackwardCompatible)
+    .check(&baseline, &candidate);
+println!("{}", report.to_markdown());
+```
+
+## Contract spec compatibility (`SpecCompatibilityAuditor`)
+
+`SpecCompatibilityAuditor` compares the `contractspecv0` interface of two
+contract builds and classifies every difference before an upgrade ships.
+
+| Class | Examples |
+|-------|----------|
+| `Breaking` | removed function, changed parameter type or count, changed return type, any added, removed, retyped or reordered struct field, removed or renumbered `#[contracterror]` variant, changed event layout |
+| `Additive` | new function, type or event, new enum, error or union variant |
+| `Cosmetic` | documentation, parameter names, order of union cases |
+
+Read a spec with `ContractSpecSnapshot::from_wasm` or `from_xdr`, commit it with
+`to_json_string`, and compare later builds against the file.
+
+```rust
+use soroban_testkit_core::{ContractSpecSnapshot, SpecCompatibilityAuditor};
+
+let baseline = ContractSpecSnapshot::from_json_str(include_str!("spec.json")).unwrap();
+let candidate = ContractSpecSnapshot::from_wasm(&wasm).unwrap();
+let report = SpecCompatibilityAuditor::new().audit(&baseline, &candidate);
+println!("{}", report.to_markdown()); // a table for the pull request
+report.assert_compatible();
+```
+
+A new variant is `Additive` because existing encodings keep their meaning, but a
+caller that reads the enum must be rebuilt before it can decode the new variant.
+
+## Host cost breakdown (`HostCostLedger`)
+
+`HostCostLedger` reads the host's meter for every `ContractCostType` and groups
+it into `Crypto`, `Storage`, `VmExecution`, `Serialization` and `Memory`, each
+with its share of CPU and memory. `diff` compares two runs and `regressions`
+lists the categories that grew past a tolerance.
+
+```rust
+use soroban_testkit_core::HostCostLedger;
+
+let (_, before) = HostCostLedger::measure(&env, || client.settle(&10));
+let (_, after) = HostCostLedger::measure(&env, || client.settle_v2(&10));
+println!("{}", after.render_ascii());
+let diff = after.diff(&before);
+assert!(diff.regressions(5.0).is_empty(), "{}", diff.render_ascii());
+```
+
+`to_json_string` writes the whole ledger and `from_json_str` reads it back as a
+baseline. Two limits come from the host's own metering:
+
+- There is no storage cost type. `Storage` is the key comparisons (`MemCmp`) and
+  object visits (`VisitObject`) that storage lookups are metered as, so other
+  comparisons count there too, and the bytes copied count as `Memory`.
+- Contracts registered natively skip the VM. Register the compiled Wasm to see
+  parsing, instantiation and instruction costs under `VmExecution`.
+
+## Archival economics (`ArchivalEconomicsAnalyzer`)
+
+`ArchivalEconomicsAnalyzer` compares keeping an entry alive with periodic TTL
+extensions against letting it archive and restoring it on the next access. It
+prices both with the host's fee functions and reports the breakeven: the
+shortest gap between accesses for which one restore costs less than renewal.
+
+```rust
+use soroban_testkit_core::{ArchivalEconomicsAnalyzer, ProtocolPreset, StorageTier};
+
+let analyzer = ArchivalEconomicsAnalyzer::new(ProtocolPreset::Protocol23)
+    .with_activity_intervals([17_280, 6_307_200]) // daily and yearly
+    .with_horizons([3_153_600, 12_614_400]); // 6 and 24 months
+let report = analyzer.analyze([(StorageTier::Persistent, 1_024)]);
+println!("{}", report.to_markdown());
+if let Some(breakeven) = analyzer.breakeven(StorageTier::Persistent, 1_024) {
+    println!("archive after {} ledgers ({:.1} days)", breakeven.ledgers, breakeven.days);
+}
+```
+
+`ProtocolPreset::Protocol22` and `Protocol23` carry `stellar-core`'s published
+settings. The protocol 23 preset prices rent at the network's fee floor, so pass
+your own `ArchivalFeeParameters` to `with_parameters` for live fees:
+
+- `rent` takes `RentParameters::with_soroban_state_size` for the current state size.
+- `renewal_overhead_stroops` and `restore_overhead_stroops` hold the flat cost of
+  the transactions involved. The presets count only the minimum inclusion fee.
+
+Temporary entries are deleted rather than archived, so they get a rent
+projection and no breakeven. The contract's Wasm code entry is not modelled.
+
+## Invocation transcripts (`InvocationTranscript`, `TranscriptReplayVerifier`)
+
+`TranscriptRecorder` makes contract calls and records each one: contract label,
+method, arguments, ledger sequence and timestamp, authorizations, outcome,
+budget, and a hash of contract storage afterwards. The `InvocationTranscript` is
+versioned JSON. `TranscriptReplayVerifier` repeats it against another build and
+stops at the first step that differs.
+
+```rust
+use soroban_testkit_core::{InvocationTranscript, TranscriptRecorder, TranscriptReplayVerifier};
+
+let mut recorder = TranscriptRecorder::new(&env, "withdrawals", [("vault", &vault)]).unwrap();
+recorder.invoke("vault", "withdraw", vec![&env, user.to_val(), 30u32.into_val(&env)]).unwrap();
+let json = recorder.finish().to_json_string().unwrap();
+
+// Later, in a fresh environment with the new build registered:
+let transcript = InvocationTranscript::from_json_str(&json).unwrap();
+let report = TranscriptReplayVerifier::new(&fresh_env)
+    .bind("vault", &new_vault)
+    .with_budget_tolerance(10)
+    .verify(&transcript)
+    .unwrap();
+report.assert_matches();
+```
+
+A failure names the step, the expected and observed outcome and state hash, and
+the budget drift:
+
+```text
+transcript `withdrawals`: diverged at step 1 of 4 (vault.withdraw): state hash
+```
+
+- Labelled contracts may be deployed at different addresses in the replay. Other
+  addresses are recorded as they are.
+- Budget drift is always reported, and fails a replay only when a tolerance is set.
+- The transcript does not carry setup. Repeat the same registration and auth
+  mocking first; storage that differs before step 0 is reported as such.

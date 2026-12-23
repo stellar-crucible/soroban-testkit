@@ -55,6 +55,9 @@ pub mod orderbook;
 #[cfg(feature = "proptest")]
 pub mod payload_fuzz;
 #[cfg(feature = "proptest")]
+pub mod perpetuals;
+pub mod portfolio;
+#[cfg(feature = "proptest")]
 pub mod prediction_market;
 pub mod sep41_allowance;
 #[cfg(feature = "proptest")]
@@ -207,6 +210,16 @@ pub use orderbook::{
 #[cfg(feature = "proptest")]
 pub use payload_fuzz::{
     adversarial_string, bounded_bytes, delimiter_injection_string, domain_label_string, uri_string,
+};
+#[cfg(feature = "proptest")]
+pub use perpetuals::{
+    funding_rate_series, mark_index_spread, perp_position, perp_trade_sequence, settle_position,
+    MarkIndexSpread, PerpPosition, PerpScenario, PerpTrade, Settlement, MAX_LEVERAGE,
+};
+pub use portfolio::{
+    allocate_value, invalid_weights_bps, multi_asset_price_vector, normalized_weights_bps,
+    rebalance_band_config, RebalanceBandConfig, MAX_ASSETS, MAX_REBALANCE_BAND_BPS,
+    TOTAL_WEIGHT_BPS,
 };
 #[cfg(feature = "proptest")]
 pub use prediction_market::{

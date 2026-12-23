@@ -188,7 +188,7 @@ fn read_byte(bytes: &[u8], cursor: &mut usize) -> Result<u8, WasmAnalysisError> 
     Ok(value)
 }
 
-fn read_var_u32(bytes: &[u8], cursor: &mut usize) -> Result<u32, WasmAnalysisError> {
+pub(crate) fn read_var_u32(bytes: &[u8], cursor: &mut usize) -> Result<u32, WasmAnalysisError> {
     let mut value = 0u32;
     for shift in (0..35).step_by(7) {
         let byte = read_byte(bytes, cursor)?;
@@ -203,7 +203,7 @@ fn read_var_u32(bytes: &[u8], cursor: &mut usize) -> Result<u32, WasmAnalysisErr
     Err(WasmAnalysisError("invalid u32 LEB128 value".into()))
 }
 
-fn read_name(bytes: &[u8]) -> Result<(String, usize), WasmAnalysisError> {
+pub(crate) fn read_name(bytes: &[u8]) -> Result<(String, usize), WasmAnalysisError> {
     let mut cursor = 0usize;
     let len = read_var_u32(bytes, &mut cursor)? as usize;
     let end = cursor

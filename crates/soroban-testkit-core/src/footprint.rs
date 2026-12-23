@@ -288,7 +288,7 @@ const MINIMUM_RENT_WRITE_FEE_PER_1KB: i64 = 1_000;
 /// `fee_per_write_1kb` follows the bucket list size. Both default to the floor
 /// the respective curve returns while the network is smaller than its target,
 /// which keeps a projection a lower bound rather than a guess.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RentParameters {
     /// Stroops per 1 KB of ledger state written, including a TTL bump.
     pub fee_per_write_1kb: i64,
@@ -476,7 +476,12 @@ impl FootprintSnapshot {
 
 /// Price one ledger entry of `bytes` for `ledgers`, through the host's own
 /// fee function.
-fn entry_rent(params: &RentParameters, is_persistent: bool, bytes: u64, ledgers: u32) -> u64 {
+pub(crate) fn entry_rent(
+    params: &RentParameters,
+    is_persistent: bool,
+    bytes: u64,
+    ledgers: u32,
+) -> u64 {
     let size = u32::try_from(bytes).unwrap_or(u32::MAX);
     // An unchanged size and a `0 -> ledgers` lifetime is how core spells "buy
     // this entry `ledgers` more of them": `old_size == new_size` leaves the
