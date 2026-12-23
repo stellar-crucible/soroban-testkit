@@ -15,6 +15,7 @@ pub mod diagnostic_event;
 pub mod error;
 pub mod error_coverage;
 pub mod event_compat;
+pub mod event_volume_auditor;
 pub mod fee_estimator;
 pub mod flamegraph;
 pub mod footprint;
