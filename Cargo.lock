@@ -2245,7 +2245,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "soroban-testkit-example-netting-clearinghouse"
+name = "soroban-testkit-example-merkle-airdrop"
 version = "0.5.0"
 dependencies = [
  "proptest",
@@ -2257,8 +2257,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "soroban-testkit-example-merkle-airdrop"
-version = "0.4.1"
+name = "soroban-testkit-example-netting-clearinghouse"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "soroban-sdk",
@@ -2330,6 +2330,18 @@ dependencies = [
 
 [[package]]
 name = "soroban-testkit-example-parimutuel-pool"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "soroban-sdk",
+ "soroban-testkit-assert",
+ "soroban-testkit-core",
+ "soroban-testkit-fixtures",
+ "soroban-testkit-generators",
+]
+
+[[package]]
+name = "soroban-testkit-example-payment-stream"
 version = "0.5.0"
 dependencies = [
  "proptest",
@@ -2451,18 +2463,6 @@ dependencies = [
 [[package]]
 name = "soroban-testkit-example-subscription"
 version = "0.5.0"
-dependencies = [
- "proptest",
- "soroban-sdk",
- "soroban-testkit-assert",
- "soroban-testkit-core",
- "soroban-testkit-fixtures",
- "soroban-testkit-generators",
-]
-
-[[package]]
-name = "soroban-testkit-example-payment-stream"
-version = "0.4.1"
 dependencies = [
  "proptest",
  "soroban-sdk",

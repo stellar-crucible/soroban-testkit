@@ -79,7 +79,6 @@ proptest! {
         claims in prop::collection::vec(any::<bool>(), 1..=5),
     ) {
         let mut airdrop = Airdrop::with_amounts(&amounts);
-        let len = amounts.len();
         let mut total_claimed = 0i128;
 
         for (index, amount) in amounts.iter().enumerate() {
@@ -103,8 +102,8 @@ proptest! {
         prop_assert_eq!(airdrop.balance(&airdrop.contract_id), 0);
 
         let mut recipient_gains = 0i128;
-        for index in 0..len {
-            let gain = airdrop.balance(&airdrop.recipients[index]);
+        for (index, recipient) in airdrop.recipients.iter().enumerate() {
+            let gain = airdrop.balance(recipient);
             if claims.get(index).copied().unwrap_or(false) {
                 prop_assert_eq!(gain, amounts[index]);
             } else {
