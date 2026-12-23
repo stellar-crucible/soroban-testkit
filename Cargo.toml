@@ -36,6 +36,8 @@ members = [
     "examples/nft",
     "examples/vamm",
     "examples/amm",
+    "examples/payment_stream",
+    "examples/merkle_airdrop",
     "examples/concentrated_amm",
     "examples/portfolio_vault",
     "examples/governance",

@@ -42,6 +42,8 @@
 - [Worked Example: Concentrated Liquidity AMM](./guides/concentrated-amm-example.md)
 - [Worked Example: Order Book DEX](./guides/orderbook-example.md)
 - [Worked Example: Non-Fungible Token (NFT)](./guides/nft-example.md)
+- [Worked Example: Payment Streaming](./guides/payment-stream-example.md)
+- [Worked Example: Merkle Airdrop](./guides/merkle-airdrop-example.md)
 - [Worked Example: Portfolio Rebalancing Vault](./guides/portfolio-vault-example.md)
 - [Worked Example: Dutch and Batch Auction](./guides/auction-example.md)
 - [Worked Example: vAMM Perpetuals](./guides/vamm-example.md)
