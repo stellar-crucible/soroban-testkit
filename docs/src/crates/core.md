@@ -123,6 +123,10 @@ under the Mainnet 100M CPU instruction cap are available via
 | `DiagnosticEventReport` | Structured audit result with counts, categories, events, and findings; renders text logs |
 | `InstanceBloatDetector` | Instance-storage footprint and dynamically growing collection diagnostics |
 | `InstanceBloatWarning` | A threshold or collection-growth diagnostic naming the exact storage key |
+| `StorageAccessMatrix` | Maps `(contract, method)` to read/write storage keys and computes contention |
+| `ResourceFeeEstimator` | Itemized stroop/XLM fee estimate from budget + footprint usage |
+| `FootprintLimitValidator` | Validates footprint usage against Mainnet/Testnet/XDR limits with headroom |
+| `StorageTierAdvisor` | Recommends instance/persistent/temporary placement from observed access patterns |
 | `AuthSurfaceAuditor`, `AuthPolicy` | Audits recorded `Env::auths()` trees into a privilege map and flags policy violations |
 | `AuthReport`, `PrivilegeEntry`, `AuthViolation` | Privilege matrix, violation call paths, and Markdown/JSON export |
 | `InvariantRegistry` | Named protocol invariants with `Critical` or `Warning` severity, registered as closures or `Invariant` trait objects |
@@ -605,6 +609,117 @@ for example `alice [user] -> router::swap -> vault::settle -> token::transfer`.
 A rule's `caller` is the invoker's role for a root call and the calling
 contract's label for a sub-invocation. `record_env` can be called after each
 invocation to aggregate multiple test runs into one privilege matrix.
+
+## Cross-contract storage access matrix
+
+`StorageAccessMatrix` records per-method storage reads/writes and computes
+contention hotspots across contract methods.
+
+```rust
+use soroban_testkit_core::{AccessKind, StorageAccessMatrix, StorageTier};
+
+let mut matrix = StorageAccessMatrix::new();
+matrix.record_read("token", "balance", "persistent:balance:alice", StorageTier::Persistent);
+matrix.record_read_modify_write("token", "transfer", "persistent:balance:alice", StorageTier::Persistent);
+matrix.record_read_modify_write("token", "mint", "persistent:total_supply", StorageTier::Persistent);
+
+let accesses = matrix.accesses_for("token", "transfer");
+assert!(accesses.iter().any(|a| a.kind == AccessKind::ReadModifyWrite));
+
+let hot = matrix.hot_write_keys(); // shared writers -> sharding candidates
+let pairs = matrix.pairwise_contention(); // write-write/read-write scores
+println!("{}", matrix.to_markdown());
+let json = matrix.to_json_string().unwrap();
+```
+
+The report classifies each key as read-only, write-only, or read-modify-write,
+flags hot write keys touched by unrelated methods, and emits Markdown/JSON for
+CI review.
+
+## Transaction resource fee estimator
+
+`ResourceFeeEstimator` maps a `BudgetSnapshot` plus footprint I/O counts to
+itemized stroop/XLM costs under Mainnet/Testnet presets.
+
+```rust
+use soroban_testkit_core::{BudgetSnapshot, ResourceFeeEstimator};
+
+let snapshot = BudgetSnapshot { cpu_insns: 10_000_000, mem_bytes: 0 };
+let est = ResourceFeeEstimator::mainnet().with_surge_multiplier(2);
+let breakdown = est.estimate_from_snapshot(&snapshot, 2, 1, 2048, 1024, 100, 0);
+
+println!("{}", breakdown.total_fee_stroops);
+println!("{}", breakdown.to_markdown()); // itemized table, dominant component marked
+let json = breakdown.to_json_string().unwrap();
+```
+
+Surge multipliers scale inclusion fees only; resource-fee components remain
+schedule-accurate.
+
+## Footprint limit validator
+
+`FootprintLimitValidator` checks captured footprint usage against Mainnet,
+Testnet, or custom limits and reports headroom.
+
+```rust
+use soroban_testkit_core::{FootprintLimitValidator, FootprintUsage};
+
+let usage = FootprintUsage {
+    read_entries: 40,
+    write_entries: 10,
+    read_bytes: 80_000,
+    write_bytes: 20_000,
+    max_entry_bytes: 1024,
+    event_bytes: 512,
+};
+
+let report = FootprintLimitValidator::mainnet()
+    .with_warning_threshold_percent(80)
+    .validate(&usage);
+
+assert!(!report.has_breach);
+println!("{}", report.to_markdown());
+println!("{}", report.to_json_string().unwrap());
+```
+
+It detects hard breaches and early warning-zone utilization for read/write
+entries, read/write bytes, max entry size, and event bytes.
+
+## Storage tier placement advisor
+
+`StorageTierAdvisor` analyzes observed key usage and recommends moving data
+between instance/persistent/temporary tiers.
+
+```rust
+use soroban_testkit_core::{KeyUsage, StorageTier, StorageTierAdvisor};
+
+let mut advisor = StorageTierAdvisor::new();
+advisor.observe(KeyUsage {
+    key: "config".into(),
+    tier: StorageTier::Persistent,
+    reads: 50,
+    writes: 1,
+    cardinality: 1,
+    avg_value_bytes: 32,
+    short_lived: false,
+});
+advisor.observe(KeyUsage {
+    key: "balances".into(),
+    tier: StorageTier::Instance,
+    reads: 10,
+    writes: 10,
+    cardinality: 1000,
+    avg_value_bytes: 48,
+    short_lived: false,
+});
+
+let report = advisor.report();
+println!("{}", report.to_markdown()); // byte/rent delta estimates per recommendation
+```
+
+It flags high-cardinality per-user data in instance storage, small frequently
+read globals in persistent storage, and short-lived nonces/quotes that should
+use temporary storage.
 
 ## Storage footprint diffs in CI
 

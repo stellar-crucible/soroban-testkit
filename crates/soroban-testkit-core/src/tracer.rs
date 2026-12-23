@@ -439,13 +439,12 @@ impl CallTracer {
             );
         }
         for root in &self.roots {
-            self.mermaid_frame(root, "Test", &alias, &mut out);
+            Self::mermaid_frame(root, "Test", &alias, &mut out);
         }
         out
     }
 
     fn mermaid_frame(
-        &self,
         frame: &TraceFrame,
         caller: &str,
         alias: &dyn Fn(&ScAddress) -> String,
@@ -460,7 +459,7 @@ impl CallTracer {
             frame.mem_bytes
         );
         for child in &frame.children {
-            self.mermaid_frame(child, &callee, alias, out);
+            Self::mermaid_frame(child, &callee, alias, out);
         }
         let arrow = if frame.outcome.is_error() {
             "--x"
