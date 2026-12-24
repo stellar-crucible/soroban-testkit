@@ -647,7 +647,12 @@ mod tests {
         let id = env.register(Logger, ());
         let client = LoggerClient::new(&env, &id);
         // Built from short parts so the source holds no credential-like literal.
-        let secret = ["SABCDEFGH", "IJKLMNOPQRSTUVWXYZ234567", "ABCDEFGHIJKLMNOPQRSTUV"].concat();
+        let secret = [
+            "SABCDEFGH",
+            "IJKLMNOPQRSTUVWXYZ234567",
+            "ABCDEFGHIJKLMNOPQRSTUV",
+        ]
+        .concat();
         let text = soroban_sdk::String::from_str(&env, &secret);
         client.leak_text(&text);
         let report = DiagnosticPrivacyMatcher::new()
